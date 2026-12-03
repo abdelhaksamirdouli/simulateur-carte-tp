@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulateur carte TP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: banc d'essai d'électronique, précis et calme
+   IDEA: la carte TP posée sur le banc, le code à côté, l'oscilloscope des tâches dessous
+   PICTURE: la carte elle-même (3 afficheurs rouges, LEDs, INT1/INT0, clavier 4x4), vivante
+   COLOUR and TYPE: panneau acier, carte noire, rouge LED ; Inter Tight + Inter + JetBrains Mono
+   LAYOUT: carte et commandes à gauche, éditeur à droite ; empilé sous 980px */
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--ink:light-dark(#111417,#eef1f3);--mute:light-dark(#46505a,#9aa4ad);
+--panel:light-dark(#eef1f3,#20252a);--line:light-dark(#b6bec6,#343b42);--red:#e8251a;--yel:#f2c94c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1320px;margin:0 auto;padding:clamp(16px,3vw,36px) max(3vw,16px)}
+h1{font:700 clamp(26px,3.6vw,40px)/1.05 "Inter Tight",sans-serif;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 18px;font-size:15px;max-width:80ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:22px;align-items:start}
+@media(max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}
+.board{background:linear-gradient(180deg,#1b2024,#0c0f11);border-radius:18px;padding:clamp(14px,2.4vw,26px);box-shadow:0 18px 40px -18px #000a,inset 0 1px 0 #ffffff14;color:#cfd6dc}
+.affs{display:flex;gap:clamp(8px,2vw,20px);justify-content:center}
+.aff{display:flex;flex-direction:column;align-items:center;gap:6px}
+.aff svg{width:clamp(70px,11vw,118px);height:auto;background:#060708;border-radius:10px;padding:7px;box-shadow:inset 0 0 0 1px #ffffff12}
+.lab{font:500 12px/1 Inter;color:#8b959e}
+.leds{display:flex;gap:clamp(6px,1.3vw,13px);justify-content:center;margin-top:18px;flex-wrap:wrap}
+.led{display:flex;flex-direction:column;align-items:center;gap:5px}
+.led i{display:block;width:17px;height:17px;border-radius:50%;background:#3a0f0c}
+.low{display:flex;gap:22px;justify-content:center;align-items:center;margin-top:20px;flex-wrap:wrap}
+.bts{display:flex;flex-direction:column;gap:12px}
+.bt{display:flex;align-items:center;gap:10px;background:none;border:0;color:#aab3bb;font:600 14px Inter;cursor:pointer;min-height:44px;padding:0 6px;touch-action:none;user-select:none}
+.bt b{width:38px;height:38px;border-radius:50%;background:#2b3238;box-shadow:0 4px 0 #000,inset 0 1px 0 #ffffff22;transition:transform .05s}
+.bt.on b{background:var(--yel);transform:translateY(3px);box-shadow:0 1px 0 #000}.bt.on{color:var(--yel)}
+.kp{display:grid;grid-template-columns:repeat(4,44px);gap:7px}
+.k{height:44px;border-radius:9px;border:0;background:#2b3238;color:#e9edf0;font:600 16px Inter;box-shadow:0 3px 0 #000;cursor:pointer;touch-action:none;user-select:none}
+.k.on{background:var(--yel);color:#111;transform:translateY(2px);box-shadow:0 1px 0 #000}
+.bt:focus-visible,.k:focus-visible{outline:3px solid #2f80ed;outline-offset:2px}
+.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:16px 0 8px}
+button.c,select{font:600 15px Inter;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.main{background:var(--red);color:#fff;border-color:var(--red)}
+button.c:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid #2f80ed;outline-offset:2px}
+.opts{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin:4px 0 10px}
+.opts label{display:flex;align-items:center;gap:7px;min-height:32px;cursor:pointer}
+.opts input{width:18px;height:18px;accent-color:var(--red)}
+.stat{display:flex;gap:18px;flex-wrap:wrap;font:600 14px Inter;margin:6px 0}
+.stat span{white-space:nowrap}.stat b{font:600 16px "JetBrains Mono",monospace}
+.slow{color:var(--red)}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.run td{background:#e8251a18;font-weight:600}
+.st{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;background:#8a939a33}
+.st.exécution{background:var(--red);color:#fff}.st.prête{background:#2f80ed33}.st.bloquée{background:#8a939a33}.st.suspendue{background:#f2c94c55}
+h2{font:600 20px/1.2 "Inter Tight",sans-serif;margin:18px 0 8px}
+/* éditeur aux couleurs de Code::Blocks (thème par défaut, fond blanc dans les deux thèmes) */
+.ed{position:relative;display:flex;border:1px solid #a9b1b8;border-radius:6px;background:#fff;height:min(70vh,640px);overflow:hidden;color-scheme:light}
+.gut{flex:none;width:46px;padding:8px 6px 8px 0;text-align:right;color:#7a7a7a;background:#e8e8e8;font:14px/20px Consolas,"Courier New",monospace;overflow:hidden;white-space:pre;user-select:none;border-right:1px solid #d0d0d0}
+.code{position:relative;flex:1;overflow:hidden}
+.code pre,.code textarea{position:absolute;inset:0;margin:0;border:0;padding:8px 10px;font:14px/20px Consolas,"Courier New",monospace;white-space:pre;tab-size:4;letter-spacing:0;overflow:auto}
+.code pre{pointer-events:none;color:#000;overflow:hidden;background:#fff}
+.code textarea{resize:none;background:transparent;color:transparent;caret-color:#000;z-index:1}
+.code textarea::selection{background:#3399ff55;color:transparent}
+.ac{position:absolute;z-index:5;min-width:260px;max-width:min(440px,90%);background:#fff;color:#000;border:1px solid #9aa3ab;border-radius:4px;box-shadow:0 6px 18px #0003;font:13px/1.35 Consolas,"Courier New",monospace;overflow:hidden}
+.ac ul{list-style:none;margin:0;padding:2px 0;max-height:176px;overflow:auto}
+.ac li{display:flex;justify-content:space-between;gap:14px;padding:3px 8px;cursor:pointer;white-space:nowrap}
+.ac li span{color:#7a7a7a;font:12px Inter,sans-serif}.ac li.sel{background:#3399ff;color:#fff}.ac li.sel span{color:#e8f1ff}
+.ac .sig{border-top:1px solid #d6dade;background:#f6f7f8;padding:5px 8px;white-space:normal;color:#00007f}.ac .sig i{display:block;font:12px Inter,sans-serif;color:#46505a;font-style:normal;margin-top:2px}
+.bm{background:#bcdcff;outline:1px solid #6aa8ef}.bx{background:#ffc8c8;outline:1px solid #e8251a}
+.oc{background:#fff59d;box-shadow:0 0 0 1px #e0c400}
+.ig{box-shadow:inset 1px 0 0 #c8c8c8}
+.kw{color:#00007f;font-weight:700}.cm{color:#a0a0a0}.nb{color:#f000f0}.sg{color:#0000ff}.ch{color:#e00000}.pp{color:#00a000}.op{color:#ff0000}
+.msgs{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.m{border-radius:9px;padding:9px 12px;font-size:14px;border:1px solid var(--line);background:var(--panel)}
+.m.err{border-color:var(--red);background:#e8251a14}.m.warn{border-color:#d4a514;background:#f2c94c1f}.m.ok{border-color:#2e7d32;background:#2e7d3214}
+.m button{margin-inline-start:8px;font:600 13px Inter;border:0;background:none;color:inherit;text-decoration:underline;cursor:pointer;padding:0}
+.note{font-size:13px;color:var(--mute)}
+.save{margin:0 0 4px}.save input{flex:1 1 200px;min-height:44px;font:16px Inter;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+#svst{margin:0 0 10px}
+details{margin-top:12px;font-size:14px}summary{cursor:pointer;font-weight:600}
+@media(prefers-reduced-motion:reduce){.bt b,.k{transition:none}}
+</style></head><body>
+<div class="wrap">
+<h1>Simulateur de la carte TP</h1>
+<p class="sub">Écrivez ou collez votre programme C dans l’éditeur, puis « Compiler et lancer ». Les boutons INT0/INT1 et le clavier se cliquent (maintenir = appui). ATmega2560 à 16 MHz, FreeRTOS, 1 tick = 2 ms.</p>
+<div class="grid">
+<section>
+  <div class="board" aria-label="Carte TP simulée">
+    <div class="affs" id="affs"></div>
+    <div class="leds" id="leds"></div>
+    <div class="low">
+      <div class="bts"><button class="bt" id="b1" aria-label="Bouton INT1"><b></b>INT1 (PD1)</button><button class="bt" id="b0" aria-label="Bouton INT0"><b></b>INT0 (PD0)</button></div>
+      <div class="kp" id="kp" aria-label="Clavier 4 par 4"></div>
+    </div>
+  </div>
+  <div class="ctl">
+    <button class="c main" id="go">Compiler et lancer</button>
+    <button class="c" id="pause" disabled>Pause</button>
+    <button class="c" id="reset" disabled>Recommencer</button>
+    <label class="note" for="vit">Vitesse</label>
+    <select id="vit"><option value="1">temps réel</option><option value="0.5">÷ 2</option><option value="0.1">÷ 10</option><option value="0.02">÷ 50</option><option value="0.004">÷ 250</option></select>
+  </div>
+  <div class="opts">
+    <label><input type="checkbox" id="opPre" checked> configUSE_PREEMPTION</label>
+    <label><input type="checkbox" id="opSli" checked> configUSE_TIME_SLICING</label>
+    <label><input type="checkbox" id="opReb"> Rebonds des boutons</label>
+  </div>
+  <div class="stat"><span>Temps : <b id="tps">0,000 s</b></span><span>Ticks : <b id="tck">0</b></span><span id="slow" class="slow"></span></div>
+  <table><thead><tr><th>Tâche</th><th>Priorité</th><th>État</th><th class="n">Processeur</th></tr></thead><tbody id="tasks"><tr><td colspan="4" class="note">Aucune tâche (lancez un programme)</td></tr></tbody></table>
+  <details><summary>Ce qui est simulé, et les limites</summary>
+  <p class="note">Le code C est traduit dans la page puis exécuté avec un modèle de la carte : ports A, C, D (DDRx, PORTx, PINx), afficheurs (PORTC 0x80, 0x40, 0x20), LEDs (0x10), clavier (colonnes PC7-PC4, lignes PC3-PC0), INT0/INT1 (EICRA, EIMSK, EIFR, sei), et FreeRTOS : xTaskCreate, vTaskDelay, vTaskDelayUntil, priorités, préemption, time slicing, vTaskSuspend/Resume(FromISR), sections critiques, timers logiciels, _delay_ms.
+  Les durées d'exécution sont approchées (quelques cycles par instruction), le type int fait 16 bits, TickType_t 32 bits. Non simulés : pointeurs (sauf &variable), struct, CAN, liaison série. Un bouton appuyé met sa broche à 0 (front descendant). Ce n'est pas le vrai compilateur : un programme qui marche ici doit encore être vérifié sur la carte.</p></details>
+</section>
+<section>
+  <div class="ctl" style="margin-top:0">
+    <label class="note" for="ex">Ouvrir</label>
+    <select id="ex"></select>
+  </div>
+  <div class="ctl save">
+    <input id="nom" type="text" placeholder="Nom de mon programme" aria-label="Nom de mon programme" maxlength="60">
+    <button class="c" id="sv">Enregistrer</button>
+    <button class="c" id="del" disabled>Supprimer</button>
+  </div>
+  <p class="note" id="svst" aria-live="polite">Mes programmes : chargement…</p>
+  <div class="ed"><div class="gut" id="gut">1</div><div class="code"><pre id="hl" aria-hidden="true"></pre><div class="ac" id="ac" hidden><ul id="acl" role="listbox"></ul><div class="sig" id="acs"></div></div><textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Code C"></textarea></div></div>
+  <div class="msgs" id="msgs"></div>
+</section>
+</div>
+</div>
+<script>// ===== Simulateur carte TP : traducteur C (sous-ensemble) -> JS, FreeRTOS, ATmega2560 =====
+const CYC_TICK = 32000;            // 2 ms à 16 MHz
+const F_CPU = 16000000;
+
+// ---------- Préprocesseur + lexer ----------
+function stripComments(s) {
+  let o = "", i = 0;
+  while (i < s.length) {
+    const c = s[i], d = s[i + 1];
+    if (c === '"' || c === "'") { const q = c; o += c; i++; while (i < s.length && s[i] !== q) { if (s[i] === "\\") { o += s[i++]; } o += s[i++]; } o += s[i] || ""; i++; continue; }
+    if (c === "/" && d === "/") { while (i < s.length && s[i] !== "\n") i++; continue; }
+    if (c === "/" && d === "*") { i += 2; while (i < s.length && !(s[i] === "*" && s[i + 1] === "/")) { if (s[i] === "\n") o += "\n"; i++; } i += 2; o += " "; continue; }
+    o += c; i++;
+  }
+  return o;
+}
+class CErr extends Error { constructor(msg, line) { super(msg); this.line = line; } }
+const OPS = ["<<=", ">>=", "...", "->", "++", "--", "<<", ">>", "<=", ">=", "==", "!=", "&&", "||", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^="];
+function lex(src, line0) {
+  const t = []; let i = 0, line = line0 || 1;
+  while (i < src.length) {
+    const c = src[i];
+    if (c === "\n") { line++; i++; continue; }
+    if (c === " " || c === "\t" || c === "\r" || c === "\f" || c === "\v") { i++; continue; }
+    let m;
+    const rest = src.slice(i, i + 40);
+    if ((m = /^(0[xX][0-9a-fA-F]+|0[bB][01]+|\d+\.\d*|\d+)([uUlLfF]*)/.exec(rest))) {
+      const s = m[1]; let v;
+      if (/^0[xX]/.test(s)) v = parseInt(s.slice(2), 16);
+      else if (/^0[bB]/.test(s)) v = parseInt(s.slice(2), 2);
+      else if (/\./.test(s)) v = parseFloat(s);
+      else if (s.length > 1 && s[0] === "0") v = parseInt(s, 8);
+      else v = parseInt(s, 10);
+      t.push({ k: "num", v, big: /[lL]/.test(m[2]) || v > 32767, line }); i += m[0].length; continue;
+    }
+    if (/[A-Za-z_]/.test(c)) { m = /^[A-Za-z_]\w*/.exec(src.slice(i, i + 80)); t.push({ k: "id", v: m[0], line }); i += m[0].length; continue; }
+    if (c === '"') { let j = i + 1, s = ""; while (j < src.length && src[j] !== '"') { if (src[j] === "\\") { j++; s += ({ n: "\n", t: "\t", 0: "\0" })[src[j]] ?? src[j]; } else s += src[j]; j++; } t.push({ k: "str", v: s, line }); i = j + 1; continue; }
+    if (c === "'") { let j = i + 1, ch = src[j]; if (ch === "\\") { j++; ch = ({ n: "\n", t: "\t", 0: "\0", r: "\r" })[src[j]] ?? src[j]; } t.push({ k: "num", v: ch.charCodeAt(0), line }); i = j + 2; continue; }
+    const op = OPS.find(o => src.startsWith(o, i));
+    if (op) { t.push({ k: "op", v: op, line }); i += op.length; continue; }
+    if ("{}()[];,+-*/%&|^!~<>=?:.#".includes(c)) { t.push({ k: "op", v: c, line }); i++; continue; }
+    // guillemets typographiques : erreur typique de copier-coller
+    if ("“”‘’".includes(c)) throw new CErr(`caractère « ${c} » : guillemet typographique copié d'un traitement de texte, remplacez-le par " (guillemet droit)`, line);
+    throw new CErr(`caractère inattendu « ${c} »`, line);
+  }
+  return t;
+}
+function preprocess(src) {
+  const lines = stripComments(src).split("\n");
+  const macros = {}, out = [], stack = [];
+  const active = () => stack.every(x => x);
+  lines.forEach((L, n) => {
+    const s = L.trim();
+    if (s.startsWith("#")) {
+      const m = /^#\s*(\w+)\s*(.*)$/.exec(s) || [];
+      const d = m[1], arg = (m[2] || "").trim();
+      if (d === "ifdef") stack.push(!!macros[arg.split(/\s/)[0]]);
+      else if (d === "ifndef") stack.push(!macros[arg.split(/\s/)[0]]);
+      else if (d === "if") stack.push(!/^0\b/.test(arg));
+      else if (d === "else") stack.push(!stack.pop());
+      else if (d === "endif") stack.pop();
+      else if (d === "define" && active()) {
+        const mm = /^(\w+)(\([^)]*\))?\s*(.*)$/.exec(arg);
+        if (!mm) throw new CErr("#define mal écrit", n + 1);
+        if (mm[2]) macros[mm[1]] = { params: mm[2].slice(1, -1).split(",").map(x => x.trim()).filter(Boolean), body: lex(mm[3], n + 1) };
+        else macros[mm[1]] = { body: lex(mm[3], n + 1) };
+      }
+      out.push("");
+    } else out.push(active() ? L : "");
+  });
+  let toks = lex(out.join("\n"), 1);
+  // expansion des macros
+  const expand = (tk, depth) => {
+    if (depth > 20) throw new CErr("macro récursive", tk[0] && tk[0].line);
+    const r = [];
+    for (let i = 0; i < tk.length; i++) {
+      const x = tk[i];
+      const mac = x.k === "id" && macros[x.v];
+      if (!mac) { r.push(x); continue; }
+      if (mac.params) {
+        if (!(tk[i + 1] && tk[i + 1].v === "(")) { r.push(x); continue; }
+        let j = i + 2, lvl = 0, args = [[]];
+        for (; j < tk.length; j++) {
+          const y = tk[j];
+          if (y.v === "(") lvl++;
+          if (y.v === ")") { if (lvl === 0) break; lvl--; }
+          if (y.v === "," && lvl === 0) { args.push([]); continue; }
+          args[args.length - 1].push(y);
+        }
+        const body = [];
+        mac.body.forEach(b => { const k = b.k === "id" ? mac.params.indexOf(b.v) : -1; if (k >= 0) body.push(...args[k]); else body.push(b); });
+        r.push(...expand(body.map(b => ({ ...b, line: x.line })), depth + 1)); i = j;
+      } else r.push(...expand(mac.body.map(b => ({ ...b, line: x.line })), depth + 1));
+    }
+    return r;
+  };
+  return expand(toks, 0);
+}
+
+// ---------- Types ----------
+const TYPEDEFS = { uint8_t: [8, 0], int8_t: [8, 1], uint16_t: [16, 0], int16_t: [16, 1], uint32_t: [32, 0], int32_t: [32, 1], TickType_t: [32, 0], portTickType: [32, 0],
+  BaseType_t: [8, 1], UBaseType_t: [8, 0], TaskHandle_t: ["h"], TimerHandle_t: ["h"], xTaskHandle: ["h"], xTimerHandle: ["h"], bool: [8, 0], boolean: [8, 0], size_t: [16, 0], byte: [8, 0] };
+const TKW = new Set(["void", "char", "short", "int", "long", "signed", "unsigned", "float", "double", "const", "volatile", "static", "register", "extern", "inline"]);
+const isTypeTok = t => t && t.k === "id" && (TKW.has(t.v) || TYPEDEFS[t.v]);
+function wrapName(ty) {
+  if (!ty || ty.void || ty.ptr || ty.h || ty.f) return "";
+  return "W" + ty.bits + (ty.s ? "s" : "u");
+}
+const RT = { // fonctions de troncature
+  W8u: x => x & 255, W8s: x => (x << 24) >> 24, W16u: x => x & 65535, W16s: x => (x << 16) >> 16, W32u: x => x >>> 0, W32s: x => x | 0,
+};
+
+// ---------- Registres et constantes connus ----------
+const IO_RE = /^((PORT|DDR|PIN)[A-L]|EICR[AB]|EIMSK|EIFR|SREG|MCUCR|ADMUX|ADCSR[AB]|ADC[LH]?|TCCR\d[ABC]?|TCNT\d|OCR\d[ABC]?|TIMSK\d|TIFR\d|UCSR0[ABC]|UBRR0[HL]?|UDR0|DIDR0)$/;
+const CONSTS = { NULL: 0, pdTRUE: 1, pdFALSE: 0, pdPASS: 1, pdFAIL: 0, true: 1, false: 0, portMAX_DELAY: 0xFFFFFFFF, portTICK_PERIOD_MS: 2, portTICK_RATE_MS: 2,
+  configTICK_RATE_HZ: 500, configMINIMAL_STACK_SIZE: 85, tskIDLE_PRIORITY: 0, configMAX_PRIORITIES: 4, F_CPU: F_CPU, HIGH: 1, LOW: 0 };
+for (const L of "ABCDEFGHJKL") for (let b = 0; b < 8; b++) { CONSTS["P" + L + b] = b; CONSTS["DD" + L + b] = b; CONSTS["PIN" + L + b] = b; CONSTS["PORT" + L + b] = b; }
+for (let b = 0; b < 8; b++) { CONSTS["INT" + b] = b; CONSTS["INTF" + b] = b; CONSTS["ISC" + b + "0"] = 2 * (b % 4); CONSTS["ISC" + b + "1"] = 2 * (b % 4) + 1; }
+// fonctions API : "g" = peut bloquer (générateur), "p" = immédiate
+const API = { sei: "p", cli: "p", _delay_ms: "g", _delay_us: "g", xTaskCreate: "g", vTaskStartScheduler: "g", vTaskDelay: "g", vTaskDelayUntil: "g", xTaskDelayUntil: "g",
+  xTaskGetTickCount: "p", xTaskGetTickCountFromISR: "p", vTaskSuspend: "g", vTaskResume: "g", xTaskResumeFromISR: "p", taskYIELD: "g", portYIELD: "g", vTaskDelete: "g",
+  taskENTER_CRITICAL: "p", taskEXIT_CRITICAL: "p", portENTER_CRITICAL: "p", portEXIT_CRITICAL: "p", taskDISABLE_INTERRUPTS: "p", taskENABLE_INTERRUPTS: "p",
+  vTaskSuspendAll: "p", xTaskResumeAll: "p", xTimerCreate: "p", xTimerStart: "p", xTimerStartFromISR: "p", xTimerStop: "p", xTimerStopFromISR: "p", xTimerReset: "p",
+  xTimerResetFromISR: "p", xTimerChangePeriod: "p", xTimerChangePeriodFromISR: "p", pvTimerGetTimerID: "p", xTimerIsTimerActive: "p", pdMS_TO_TICKS: "p",
+  vTaskPrioritySet: "g", uxTaskPriorityGet: "p", portYIELD_FROM_ISR: "p", portEND_SWITCHING_ISR: "p", wdt_reset: "p", wdt_disable: "p", abs: "p" };
+
+// ---------- Parseur / générateur de code ----------
+function compileC(src) {
+  const T = preprocess(src);
+  let p = 0;
+  const peek = (o = 0) => T[p + o], next = () => T[p++];
+  const lineNow = () => (T[p] || T[T.length - 1] || { line: 1 }).line;
+  const err = (m, l) => { throw new CErr(m, l ?? lineNow()); };
+  const is = v => T[p] && T[p].v === v && T[p].k !== "str";
+  const expect = v => { if (!is(v)) { if ((v === ";" || v === ")") && T[p - 1]) err(`il manque « ${v} » à la fin de la ligne ${T[p - 1].line}`, T[p - 1].line); err(`« ${v} » attendu${T[p] ? ` avant « ${T[p].v} »` : " (fin du fichier)"}`); } return next(); };
+  const globals = {}, funcs = {}, isrs = {};
+  let scopes = [];
+  const lookupLocal = n => { for (let i = scopes.length - 1; i >= 0; i--) if (scopes[i][n]) return scopes[i][n]; return null; };
+  let protos = {};
+
+  function parseType() {
+    let bits = 16, s = 1, sawInt = false, isVoid = false, f = false, h = false, cnst = false, td = null;
+    while (isTypeTok(peek())) {
+      const v = next().v;
+      if (TYPEDEFS[v]) { td = TYPEDEFS[v]; continue; }
+      if (v === "unsigned") s = 0; else if (v === "signed") s = 1; else if (v === "char") { bits = 8; } else if (v === "short") bits = 16;
+      else if (v === "long") bits = 32; else if (v === "int") sawInt = true; else if (v === "void") isVoid = true; else if (v === "float" || v === "double") f = true;
+      else if (v === "const") cnst = true;
+    }
+    if (td) { if (td[0] === "h") h = true; else { bits = td[0]; s = td[1]; } }
+    let ptr = false; while (is("*")) { next(); ptr = true; while (is("const") || is("volatile")) next(); }
+    return { bits, s, void: isVoid && !ptr, f, h, ptr, c: cnst };
+  }
+  // --- expressions : renvoie {c: code, lv?: {...}, t: type}
+  const INT = { bits: 16, s: 1 };
+  function rd(e) { return e.c; }
+  function W(ty, code) { const w = wrapName(ty); return w ? `${w}(${code})` : `(${code})`; }
+  function assign(lv, valCode, line) {
+    if (!lv) err("on ne peut pas affecter une valeur à cette expression", line);
+    if (lv.cst) err(`« ${lv.name} » est déclaré const : on ne peut pas le modifier`, line);
+    if (lv.kind === "var") return `(${lv.ref}=${W(lv.t, valCode)})`;
+    if (lv.kind === "arr") return `AW(${lv.base},${lv.idx},${W(lv.t, valCode)},${JSON.stringify(lv.name)},${line})`;
+    if (lv.kind === "io") return `IOW(${JSON.stringify(lv.name)},${valCode})`;
+  }
+  function primary() {
+    const t = next();
+    if (!t) err("expression incomplète");
+    if (t.k === "num") return { c: String(t.v), t: t.big ? { bits: 32, s: 1 } : INT };
+    if (t.k === "str") return { c: JSON.stringify(t.v), t: { ptr: true } };
+    if (t.v === "(") { const e = expr(); expect(")"); return e; }
+    if (t.k === "id") {
+      const n = t.v;
+      if (n === "asm" || n === "__asm__" || n === "__asm") {
+        while (is("volatile") || is("__volatile__")) next();
+        expect("("); while (!is(")")) next(); expect(")"); return { c: "(K.c+=1,0)", t: INT };
+      }
+      if (n === "sizeof") {
+        expect("(");
+        if (isTypeTok(peek())) { const ty = parseType(); expect(")"); return { c: String(ty.f ? 4 : ty.h || ty.ptr ? 2 : ty.bits / 8), t: INT }; }
+        const id = next(); expect(")");
+        const v = lookupLocal(id.v) || globals[id.v];
+        if (!v) err(`sizeof : « ${id.v} » inconnu`, id.line);
+        const b = v.t.f ? 4 : v.t.h || v.t.ptr ? 2 : v.t.bits / 8;
+        return { c: String(v.arr ? v.arr * b : b), t: INT };
+      }
+      if (is("(")) { // appel de fonction
+        next(); const args = [];
+        if (!is(")")) { do { args.push(assignExpr().c); } while (is(",") && next()); }
+        expect(")");
+        if (funcs[n] || protos[n]) return { c: `(yield* U.${n}(${args.join(",")}))`, t: (funcs[n] || protos[n]).ret };
+        if (API[n]) return { c: API[n] === "g" ? `(yield* A.${n}(${args.join(",")}))` : `A.${n}(${args.join(",")})`, t: { bits: 32, s: 0 } };
+        if (n === "ISR") err("ISR(...) doit être écrit en dehors de toute fonction, comme une fonction", t.line);
+        err(`fonction inconnue « ${n} » (faute de frappe, ou fonction non simulée)`, t.line);
+      }
+      const loc = lookupLocal(n);
+      if (loc) return arrOrVar(loc, `L_${n}`, n, t.line);
+      if (globals[n]) return arrOrVar(globals[n], `G.${n}`, n, t.line);
+      if (funcs[n] || protos[n]) return { c: `U.${n}`, t: { ptr: true }, fn: n };
+      if (IO_RE.test(n)) return { c: `IOR(${JSON.stringify(n)})`, t: { bits: 8, s: 0 }, lv: { kind: "io", name: n } };
+      if (n in CONSTS) return { c: String(CONSTS[n]), t: INT };
+      if (/_vect$/.test(n)) err(`« ${n} » ne s'utilise que dans ISR(${n})`, t.line);
+      err(`« ${n} » n'est pas déclaré (variable inconnue ou faute de frappe)`, t.line);
+    }
+    err(`« ${t.v} » inattendu`, t.line);
+  }
+  function arrOrVar(v, ref, name, line) {
+    if (v.arr) {
+      if (is("[")) { next(); const i = expr(); expect("]"); const lv = { kind: "arr", base: ref, idx: i.c, name, t: v.t, cst: v.t.c }; return { c: `AR(${ref},${i.c},${JSON.stringify(name)},${line})`, t: v.t, lv }; }
+      return { c: ref, t: { ptr: true }, arrName: name };
+    }
+    return { c: ref, t: v.t, lv: { kind: "var", ref, t: v.t, name, cst: v.t.c } };
+  }
+  function postfix() {
+    let e = primary();
+    for (;;) {
+      if (is("++") || is("--")) {
+        const op = next().v, l = peek(-1).line; const lv = e.lv;
+        const nv = assign(lv, `${e.c}${op === "++" ? "+" : "-"}1`, l);
+        e = { c: `(${nv},${W(lv.t, `${e.c}${op === "++" ? "-" : "+"}1`)})`, t: e.t };
+      } else if (is("[")) err("tableau à plusieurs dimensions non simulé");
+      else break;
+    }
+    return e;
+  }
+  function unary() {
+    const t = peek();
+    if (t && t.k === "op") {
+      if (t.v === "++" || t.v === "--") { next(); const e = unary(); return { c: assign(e.lv, `${e.c}${t.v === "++" ? "+" : "-"}1`, t.line), t: e.t }; }
+      if (t.v === "-") { next(); const e = unary(); return { c: `(-${e.c})`, t: e.t }; }
+      if (t.v === "+") { next(); return unary(); }
+      if (t.v === "!") { next(); const e = unary(); return { c: `(+!${e.c})`, t: INT }; }
+      if (t.v === "~") { next(); const e = unary(); return { c: `(~${e.c})`, t: e.t }; }
+      if (t.v === "*") err("les pointeurs (*p) ne sont pas simulés", t.line);
+      if (t.v === "&") {
+        next(); const e = unary();
+        if (e.fn) return e;
+        if (!e.lv || e.lv.kind !== "var") err("& n'est simulé que sur une variable simple (ex : &dernierReveil)", t.line);
+        return { c: `{g:()=>${e.lv.ref},s:(v)=>{${e.lv.ref}=${W(e.lv.t, "v")}}}`, t: { ptr: true } };
+      }
+      if (t.v === "(" && isTypeTok(peek(1))) {
+        next(); const ty = parseType(); expect(")"); const e = unary();
+        if (ty.void) return { c: `(${e.c},0)`, t: INT };
+        return { c: W(ty, e.c), t: ty };
+      }
+    }
+    return postfix();
+  }
+  const BIN = [["||"], ["&&"], ["|"], ["^"], ["&"], ["==", "!="], ["<", ">", "<=", ">="], ["<<", ">>"], ["+", "-"], ["*", "/", "%"]];
+  function bin(level) {
+    if (level >= BIN.length) return unary();
+    let l = bin(level + 1);
+    while (T[p] && T[p].k === "op" && BIN[level].includes(T[p].v)) {
+      const op = next().v, line = peek(-1).line; const r = bin(level + 1);
+      let c;
+      if (op === "/") c = `IDIV(${l.c},${r.c},${line})`;
+      else if (op === "%") c = `IMOD(${l.c},${r.c},${line})`;
+      else if (["==", "!=", "<", ">", "<=", ">="].includes(op)) c = `(+(${l.c}${op === "==" ? "===" : op === "!=" ? "!==" : op}${r.c}))`;
+      else if (op === "&&" || op === "||") c = `(+!!(${l.c}${op}${r.c}))`;
+      else c = `(${l.c}${op}${r.c})`;
+      l = { c, t: { bits: Math.max(l.t.bits || 16, r.t.bits || 16, 16), s: 1 } };
+    }
+    return l;
+  }
+  function cond() {
+    const c = bin(0);
+    if (is("?")) { next(); const a = assignExpr(); expect(":"); const b = cond(); return { c: `(${c.c}?${a.c}:${b.c})`, t: a.t }; }
+    return c;
+  }
+  const ASG = { "=": "", "+=": "+", "-=": "-", "*=": "*", "/=": "/", "%=": "%", "&=": "&", "|=": "|", "^=": "^", "<<=": "<<", ">>=": ">>" };
+  function assignExpr() {
+    const l = cond();
+    if (T[p] && T[p].k === "op" && T[p].v in ASG) {
+      const op = next().v, line = peek(-1).line; const r = assignExpr();
+      if (!l.lv) err("on ne peut pas affecter une valeur à cette expression", line);
+      let v = r.c;
+      if (op !== "=") { const o = ASG[op]; v = o === "/" ? `IDIV(${l.c},${r.c},${line})` : o === "%" ? `IMOD(${l.c},${r.c},${line})` : `(${l.c}${o}${r.c})`; }
+      return { c: assign(l.lv, v, line), t: l.t };
+    }
+    return l;
+  }
+  function expr() { let e = assignExpr(); while (is(",")) { next(); const r = assignExpr(); e = { c: `(${e.c},${r.c})`, t: r.t }; } return e; }
+
+  // --- déclarations
+  function declarators(ty, isGlobal, line) {
+    const out = [];
+    do {
+      while (is("*")) { next(); ty = { ...ty, ptr: true }; }
+      const id = next(); if (!id || id.k !== "id") err("nom de variable attendu", line);
+      let arr = 0, init = null;
+      if (is("[")) { next(); arr = is("]") ? -1 : Number(cExpr(expr().c)); expect("]"); }
+      if (is("=")) {
+        next();
+        if (is("{")) { next(); const vals = []; if (!is("}")) { do { if (is("}")) break; vals.push(assignExpr().c); } while (is(",") && next()); } expect("}"); if (arr === -1) arr = vals.length; init = { list: vals }; }
+        else if (T[p] && T[p].k === "str" && arr) { init = { list: [...next().v].map(c => c.charCodeAt(0)).concat([0]) }; if (arr === -1) arr = init.list.length; }
+        else init = { e: assignExpr().c };
+      }
+      if (arr === -1) err("taille du tableau manquante", id.line);
+      const v = { t: ty, arr };
+      if (isGlobal) { if (globals[id.v] || funcs[id.v]) err(`« ${id.v} » est déjà déclaré`, id.line); globals[id.v] = v; }
+      else { if (scopes[scopes.length - 1][id.v]) err(`« ${id.v} » est déjà déclaré dans ce bloc`, id.line); scopes[scopes.length - 1][id.v] = v; }
+      const ref = isGlobal ? `G.${id.v}` : `L_${id.v}`;
+      let c;
+      if (arr) { const list = init && init.list ? init.list : []; if (list.length > arr) err(`trop de valeurs pour le tableau « ${id.v} »[${arr}]`, id.line); c = `${ref}=[${Array.from({ length: arr }, (_, i) => list[i] !== undefined ? W(ty, list[i]) : 0).join(",")}];`; }
+      else c = `${ref}=${init ? W(ty, init.e) : "0"};`;
+      out.push(isGlobal ? c : "let " + c);
+    } while (is(",") && next());
+    expect(";");
+    return out.join("");
+  }
+  function cExpr(code) { try { return Function("IDIV", "IMOD", "W8u", "W8s", "W16u", "W16s", "W32u", "W32s", `return (${code})`)((a, b) => Math.trunc(a / b), (a, b) => a % b, RT.W8u, RT.W8s, RT.W16u, RT.W16s, RT.W32u, RT.W32s); } catch (e) { err("la taille d'un tableau doit être une constante"); } }
+
+  // --- instructions
+  const COST = "K.c+=2;if(K.c>=K.lim)yield;", LCOST = "K.c+=4;if(K.c>=K.lim)yield;";
+  function block() {
+    expect("{"); scopes.push({}); let c = "";
+    while (!is("}")) { if (!T[p]) err("« } » manquante à la fin d'un bloc"); c += stmt(); }
+    next(); scopes.pop(); return `{${c}}`;
+  }
+  function stmt() {
+    const t = peek(), line = t.line;
+    if (t.v === "{" ) return block();
+    if (t.v === ";") { next(); return COST; }
+    if (isTypeTok(t)) { const ty = parseType(); if (ty.void && !ty.ptr) err("une variable ne peut pas être de type void", line); return COST + declarators(ty, false, line); }
+    if (t.k === "id") {
+      switch (t.v) {
+        case "if": { next(); expect("("); const c = expr().c; expect(")"); const a = stmt(); let b = ""; if (is("else")) { next(); b = "else " + wrapS(stmt()); } return `${COST}if(${c})${wrapS(a)}${b}`; }
+        case "while": { next(); expect("("); const c = expr().c; expect(")"); return `while(${c}){${LCOST}${stmt()}}`; }
+        case "do": { next(); const s = stmt(); if (!is("while")) err("« while » attendu après do { ... }"); next(); expect("("); const c = expr().c; expect(")"); expect(";"); return `do{${LCOST}${s}}while(${c});`; }
+        case "for": {
+          next(); expect("("); scopes.push({}); let init = "";
+          if (isTypeTok(peek())) { const ty = parseType(); init = declarators(ty, false, line); } else { if (!is(";")) init = expr().c; expect(";"); init += ";"; }
+          const c = is(";") ? "1" : expr().c; expect(";"); const inc = is(")") ? "" : expr().c; expect(")");
+          const body = stmt(); scopes.pop();
+          return `{${init.startsWith("let") ? init : init}for(;${c};${inc}){${LCOST}${body}}}`;
+        }
+        case "return": { next(); if (is(";")) { next(); return "return;"; } const e = expr().c; expect(";"); return `return ${e};`; }
+        case "break": next(); expect(";"); return "break;";
+        case "continue": next(); expect(";"); return "continue;";
+        case "switch": {
+          next(); expect("("); const c = expr().c; expect(")"); expect("{"); scopes.push({}); let body = "";
+          while (!is("}")) {
+            if (is("case")) { next(); const v = cond().c; expect(":"); body += `case ${v}:`; }
+            else if (is("default")) { next(); expect(":"); body += "default:"; }
+            else body += stmt();
+          }
+          next(); scopes.pop(); return `${COST}switch(${c}){${body}}`;
+        }
+        case "goto": err("goto n'est pas simulé", line);
+      }
+    }
+    const e = expr(); expect(";"); return `${COST}${e.c};`;
+  }
+  const wrapS = s => (s.startsWith("{") ? s : `{${s}}`);
+
+  // --- niveau global
+  let initCode = "", fnCode = "";
+  while (p < T.length) {
+    const t = peek();
+    if (t.v === ";") { next(); continue; }
+    if (t.v === "ISR") {
+      next(); expect("("); const v = next(); while (!is(")")) next(); expect(")");
+      const m = /^INT(\d)_vect$/.exec(v.v);
+      if (!m) err(`ISR(${v.v}) : seules INT0_vect à INT7_vect sont simulées`, v.line);
+      scopes = [{}]; const b = block(); scopes = [];
+      if (isrs[m[1]]) err(`ISR(${v.v}) écrite deux fois`, v.line);
+      isrs[m[1]] = true; fnCode += `ISRS[${m[1]}]=function*(){${b}};`; continue;
+    }
+    if (t.v === "typedef" || t.v === "struct" || t.v === "enum") err(`« ${t.v} » n'est pas simulé`, t.line);
+    if (!isTypeTok(t)) err(`déclaration attendue, « ${t.v} » trouvé (instruction en dehors d'une fonction ?)`, t.line);
+    const line = t.line; const ty = parseType();
+    if (peek() && peek().k === "id" && peek(1) && peek(1).v === "(") {
+      const name = next().v; next(); const params = [];
+      if (!is(")")) {
+        if (is("void") && peek(1).v === ")") next();
+        else do { const pt = parseType(); const pn = peek().k === "id" ? next().v : "_p" + params.length; while (is("[")) { next(); while (!is("]")) next(); next(); pt.ptr = true; } params.push({ n: pn, t: pt }); } while (is(",") && next());
+      }
+      expect(")");
+      if (is(";")) { next(); protos[name] = { ret: ty }; continue; }
+      if (funcs[name]) err(`fonction « ${name} » écrite deux fois`, line);
+      funcs[name] = { ret: ty, params };
+      scopes = [{}]; params.forEach(q => scopes[0][q.n] = { t: q.t, arr: 0 });
+      const b = block(); scopes = [];
+      fnCode += `U.${name}=function*(${params.map(q => "L_" + q.n).join(",")}){${b}};`;
+      continue;
+    }
+    initCode += declarators(ty, true, line);
+  }
+  for (const n in protos) if (!funcs[n]) err(`la fonction « ${n} » est déclarée mais jamais écrite`);
+  if (!funcs.main) err("il manque la fonction main()");
+  return { code: fnCode, init: initCode, isrs, funcs: Object.keys(funcs) };
+}
+
+// ---------- Machine : carte + FreeRTOS ----------
+function createMachine(opts) {
+  const K = { c: 0, lim: 0 };
+  const G = {}, U = {}, ISRS = {};
+  const io = {}; for (const L of "ABCDEFGHJKL") { io["PORT" + L] = 0; io["DDR" + L] = 0; }
+  io.EICRA = 0; io.EICRB = 0; io.EIMSK = 0; io.EIFR = 0;
+  const M = { K, G, U, ISRS, io, log: [], warned: new Set(), err: null, halted: false, preempt: true, slice: true, bounce: false,
+    keys: new Set(), btn: [1, 1], acc: new Float64Array(32), accT: 0, lastC: 0, events: [] };
+  const S = M.S = { started: false, tasks: [], ready: [[], [], [], [], [], []], delayed: [], cur: null, main: null, tick: 0, nextTick: CYC_TICK, Ien: false, crit: 0, inISR: false, tickPend: false, timers: [], idleC: 0 };
+  const SW = { sw: 1 }, START = { start: 1 };
+  const warn = (k, m) => { if (!M.warned.has(k)) { M.warned.add(k); M.log.push({ type: "warn", msg: m, t: K.c }); } };
+  const fail = (m, line) => { if (!M.err) { M.err = { msg: m, line }; M.log.push({ type: "err", msg: m + (line ? ` (ligne ${line})` : ""), t: K.c }); } };
+  const Ieff = () => S.Ien && S.crit === 0 && !S.inISR;
+
+  // --- affichage : intègre le temps d'allumage
+  function flush() {
+    const dt = K.c - M.lastC; if (dt <= 0) { M.lastC = K.c; return; }
+    const a = io.PORTA & io.DDRA, c = io.PORTC & io.DDRC;
+    if (a) {
+      if (c & 0x80) for (let s = 0; s < 8; s++) if (a >> s & 1) M.acc[s] += dt;
+      if (c & 0x40) for (let s = 0; s < 8; s++) if (a >> s & 1) M.acc[8 + s] += dt;
+      if (c & 0x20) for (let s = 0; s < 8; s++) if (a >> s & 1) M.acc[16 + s] += dt;
+      if (c & 0x10) for (let s = 0; s < 8; s++) if (a >> s & 1) M.acc[24 + s] += dt;
+    }
+    M.accT += dt; M.lastC = K.c;
+  }
+  M.frame = () => { flush(); const T = M.accT || 1; const out = Array.from(M.acc, v => v / T); M.acc.fill(0); M.accT = 0; return out; };
+  // --- lecture des broches
+  const KEYS = { "1": 0x88, "2": 0x48, "3": 0x28, A: 0x18, "4": 0x84, "5": 0x44, "6": 0x24, B: 0x14, "7": 0x82, "8": 0x42, "9": 0x22, C: 0x12, "*": 0x81, "0": 0x41, "#": 0x21, D: 0x11 };
+  M.KEYS = KEYS;
+  function pin(L) {
+    const out = io["PORT" + L] & io["DDR" + L];
+    if (L === "C") { let rows = 0; const col = out & 0xF0; for (const k of M.keys) { const c = KEYS[k]; if (col & c & 0xF0) rows |= c & 0x0F; } return (out & 0xF0) | (rows & ~io.DDRC & 0x0F) | (out & 0x0F); }
+    if (L === "D") { let v = out & ~3; for (const b of [0, 1]) if (!(io.DDRD >> b & 1)) v |= M.btn[b] << b; else v |= out & (1 << b); return v & 255; }
+    return out;
+  }
+  const IOR = n => { if (n.startsWith("PIN")) return pin(n[3]); return io[n] ?? 0; };
+  const IOW = (n, v) => {
+    v &= 255;
+    if (n === "PORTA" || n === "PORTC" || n === "DDRA" || n === "DDRC") flush();
+    if (n === "EIFR") { io.EIFR &= ~v; return v; }
+    if (n.startsWith("PIN")) { const L = n[3]; io["PORT" + L] ^= v; return v; } // écrire PINx inverse PORTx
+    if (n === "EICRA" && io.EIMSK) warn("eicra", "EICRA modifié alors qu'une interruption est déjà activée dans EIMSK : réglez EICRA avant EIMSK.");
+    if (n === "DDRD" || n === "PORTD") { const o = [lvlEff(0), lvlEff(1)]; io[n] = v; edge(0, o[0], lvlEff(0)); edge(1, o[1], lvlEff(1)); return v; }
+    io[n] = v; return v;
+  };
+  // --- boutons et interruptions
+  // niveau réel de la broche INTb : en sortie, c'est PORTD qui l'impose (le bouton n'y change rien)
+  const lvlEff = b => (io.DDRD >> b & 1) ? (io.PORTD >> b & 1) : M.btn[b];
+  function edge(b, old, lvl) {
+    if (old === lvl) return;
+    const mode = (io.EICRA >> (2 * b)) & 3;
+    if (mode === 1 || (mode === 2 && old === 1 && lvl === 0) || (mode === 3 && old === 0 && lvl === 1)) io.EIFR |= 1 << b;
+  }
+  function setBtn(b, lvl) {
+    const old = lvlEff(b); M.btn[b] = lvl; edge(b, old, lvlEff(b));
+    if ((io.DDRD >> b & 1) && lvl === 0) warn("out" + b, `Le bouton INT${b} est appuyé alors que PD${b} est en SORTIE (bit ${b} de DDRD à 1) : l'appui n'est pas vu, et sur la vraie carte cela peut provoquer un court-circuit. Mettez ce bit de DDRD à 0.`);
+  }
+  M.press = (b, down) => {
+    const lvl = down ? 0 : 1, t = K.c;
+    if (M.bounce) { const seq = down ? [[0, 0], [0.25, 1], [0.5, 0], [0.9, 1], [1.4, 0]] : [[0, 1], [0.3, 0], [0.7, 1]]; seq.forEach(([ms, l]) => M.events.push({ c: t + ms * 16000, fn: () => setBtn(b, l) })); M.events.sort((x, y) => x.c - y.c); }
+    else M.events.push({ c: t, fn: () => setBtn(b, lvl) });
+  };
+  function pendingInt() {
+    for (const b of [0, 1]) {
+      if (!(io.EIMSK >> b & 1)) continue;
+      const mode = (io.EICRA >> (2 * b)) & 3;
+      if (mode === 0 && lvlEff(b) === 0) return b;
+      if (io.EIFR >> b & 1) return b;
+    }
+    return -1;
+  }
+  function runCtx(gen, what) { // exécution jusqu'au bout (ISR, rappel de timer)
+    const save = K.lim; K.lim = K.c + 2 * F_CPU;
+    for (;;) {
+      const r = gen.next();
+      if (r.done) break;
+      if (r.value === SW || r.value === START) { fail(`${what} : appel d'une fonction qui attend ou change de tâche (interdit ici)`); break; }
+      if (K.c >= K.lim) { fail(`${what} dure plus de 2 s : boucle infinie dans ${what} ?`); break; }
+    }
+    K.lim = save;
+  }
+  function runISR(b) {
+    io.EIFR &= ~(1 << b);
+    if (!ISRS[b]) { warn("noisr" + b, `INT${b} est activée (EIMSK) mais ISR(INT${b}_vect) n'existe pas : sur la vraie carte, cela redémarre le programme.`); io.EIMSK &= ~(1 << b); return; }
+    K.c += 20; S.inISR = true;
+    runCtx(ISRS[b](), `ISR(INT${b}_vect)`);
+    S.inISR = false; K.c += 20;
+  }
+  // --- ordonnanceur
+  const task = h => S.tasks.find(x => x.id === h);
+  function makeReady(t, front) { t.state = "prête"; const q = S.ready[t.prio]; if (!q.includes(t)) front ? q.unshift(t) : q.push(t); }
+  function unlist(t) { for (const q of S.ready) { const i = q.indexOf(t); if (i >= 0) q.splice(i, 1); } const i = S.delayed.indexOf(t); if (i >= 0) S.delayed.splice(i, 1); }
+  function pick() { for (let pr = 5; pr >= 0; pr--) if (S.ready[pr].length) { const t = S.ready[pr].shift(); t.state = "exécution"; return t; } return null; }
+  function hiReady() { for (let pr = 5; pr >= 0; pr--) if (S.ready[pr].length) return pr; return -1; }
+  function doTick() {
+    S.tick++;
+    for (const t of S.delayed.slice()) if (t.wake <= S.tick) { unlist(t); makeReady(t); }
+    for (const tm of S.timers) if (tm.active && tm.exp <= S.tick) {
+      if (tm.auto) tm.exp += tm.period; else tm.active = false;
+      if (tm.cb) { const sv = S.cur; runCtx(tm.cb(tm.h), `le rappel du timer « ${tm.name} »`); S.cur = sv; }
+    }
+    const cur = S.cur;
+    if (!cur) return;
+    if (M.preempt) {
+      const hp = hiReady();
+      if (hp > cur.prio) { makeReady(cur, true); S.cur = null; }
+      else if (M.slice && hp === cur.prio) { makeReady(cur); S.cur = null; }
+    }
+  }
+  const curTask = () => S.cur;
+  const needTask = n => { if (S.inISR) { fail(`${n} est interdite dans une procédure d'interruption (utilisez une fonction ...FromISR)`); return false; } if (!S.started) { fail(`${n} est appelée avant vTaskStartScheduler()`); return false; } return true; };
+  const A = M.A = {
+    sei() { S.Ien = true; return 0; }, cli() { S.Ien = false; return 0; },
+    *_delay_ms(ms) { const end = K.c + ms * 16000; while (K.c < end) { if (K.lim > K.c) K.c = Math.min(end, K.lim); if (K.c < end) yield; } return 0; },
+    *_delay_us(us) { const end = K.c + us * 16; while (K.c < end) { if (K.lim > K.c) K.c = Math.min(end, K.lim); if (K.c < end) yield; } return 0; },
+    *xTaskCreate(fn, name, st, par, prio, href) {
+      if (typeof fn !== "function") { fail("xTaskCreate : le premier paramètre doit être le nom d'une fonction"); return 0; }
+      prio = Math.max(0, Math.min(5, prio | 0));
+      const t = { id: S.tasks.length + 1, name: String(name), prio, gen: fn(par), state: "prête", wake: 0, run: 0 };
+      S.tasks.push(t); makeReady(t); if (href && href.s) href.s(t.id);
+      if (S.started && M.preempt && S.cur && prio > S.cur.prio) { makeReady(S.cur, true); S.cur = null; yield SW; }
+      return 1;
+    },
+    *vTaskStartScheduler() { if (S.inISR) return fail("vTaskStartScheduler dans une ISR"); yield START; return 0; },
+    *vTaskDelay(n) { if (!needTask("vTaskDelay")) return; n = n >>> 0; const t = S.cur; if (n === 0) { makeReady(t); S.cur = null; yield SW; return; } t.state = "bloquée"; t.wake = S.tick + n; S.delayed.push(t); S.cur = null; yield SW; },
+    *vTaskDelayUntil(ref, inc) {
+      if (!needTask("vTaskDelayUntil")) return;
+      if (!ref || !ref.g) { fail("vTaskDelayUntil : le premier paramètre doit être &variable (avec le &)"); return; }
+      const wake = ref.g() + (inc >>> 0); ref.s(wake);
+      if (wake > S.tick) { const t = S.cur; t.state = "bloquée"; t.wake = wake; S.delayed.push(t); S.cur = null; yield SW; }
+      return 0;
+    },
+    *xTaskDelayUntil(ref, inc) { yield* A.vTaskDelayUntil(ref, inc); return 1; },
+    xTaskGetTickCount() { return S.tick >>> 0; }, xTaskGetTickCountFromISR() { return S.tick >>> 0; },
+    *vTaskSuspend(h) {
+      if (S.inISR) { fail("vTaskSuspend est interdite dans une ISR (pas de version FromISR)"); return; }
+      const t = h ? task(h) : S.cur; if (!t) { fail(h ? "vTaskSuspend : handle de tâche invalide (handle pas rempli par xTaskCreate ?)" : "vTaskSuspend(NULL) avant vTaskStartScheduler"); return; }
+      if (t === S.cur) { t.state = "suspendue"; S.cur = null; yield SW; } else { unlist(t); t.state = "suspendue"; }
+    },
+    *vTaskResume(h) {
+      if (S.inISR) { fail("vTaskResume dans une ISR : utilisez xTaskResumeFromISR"); return; }
+      const t = task(h); if (!t) { fail("vTaskResume : handle de tâche invalide"); return; }
+      if (t.state !== "suspendue") return;
+      makeReady(t); if (S.started && M.preempt && S.cur && t.prio > S.cur.prio) { makeReady(S.cur, true); S.cur = null; yield SW; }
+    },
+    xTaskResumeFromISR(h) { const t = task(h); if (!t) { fail("xTaskResumeFromISR : handle de tâche invalide"); return 0; } if (t.state !== "suspendue") return 0; makeReady(t); return S.cur && t.prio > S.cur.prio ? 1 : 0; },
+    *taskYIELD() { if (!needTask("taskYIELD")) return; makeReady(S.cur); S.cur = null; yield SW; },
+    *portYIELD() { yield* A.taskYIELD(); },
+    *vTaskDelete(h) { const t = h ? task(h) : S.cur; if (!t) return; unlist(t); t.state = "supprimée"; if (t === S.cur) { S.cur = null; yield SW; } },
+    *vTaskPrioritySet(h, pr) { const t = h ? task(h) : S.cur; if (!t) return; const wasReady = S.ready[t.prio].includes(t); if (wasReady) unlist(t); t.prio = Math.max(0, Math.min(5, pr)); if (wasReady) makeReady(t); if (M.preempt && S.cur && hiReady() > S.cur.prio) { makeReady(S.cur, true); S.cur = null; yield SW; } },
+    uxTaskPriorityGet(h) { const t = h ? task(h) : S.cur; return t ? t.prio : 0; },
+    taskENTER_CRITICAL() { S.crit++; return 0; }, taskEXIT_CRITICAL() { if (S.crit > 0) S.crit--; return 0; },
+    portENTER_CRITICAL() { S.crit++; return 0; }, portEXIT_CRITICAL() { if (S.crit > 0) S.crit--; return 0; },
+    taskDISABLE_INTERRUPTS() { S.Ien = false; return 0; }, taskENABLE_INTERRUPTS() { S.Ien = true; return 0; },
+    vTaskSuspendAll() { S.crit++; return 0; }, xTaskResumeAll() { if (S.crit > 0) S.crit--; return 0; },
+    xTimerCreate(name, period, auto, id, cb) { const tm = { h: 1000 + S.timers.length, name: String(name), period: period >>> 0, auto: !!auto, id, cb, active: false, exp: 0 }; if (typeof cb !== "function") fail("xTimerCreate : le dernier paramètre doit être le nom de la fonction de rappel"); S.timers.push(tm); return tm.h; },
+    xTimerStart(h) { const tm = S.timers.find(x => x.h === h); if (!tm) { fail("xTimerStart : timer invalide (xTimerCreate pas appelé ?)"); return 0; } tm.active = true; tm.exp = S.tick + tm.period; return 1; },
+    xTimerStartFromISR(h) { return A.xTimerStart(h); }, xTimerReset(h) { return A.xTimerStart(h); }, xTimerResetFromISR(h) { return A.xTimerStart(h); },
+    xTimerStop(h) { const tm = S.timers.find(x => x.h === h); if (tm) tm.active = false; return 1; }, xTimerStopFromISR(h) { return A.xTimerStop(h); },
+    xTimerChangePeriod(h, p) { const tm = S.timers.find(x => x.h === h); if (tm) { tm.period = p >>> 0; tm.active = true; tm.exp = S.tick + tm.period; } return 1; },
+    xTimerChangePeriodFromISR(h, p) { return A.xTimerChangePeriod(h, p); },
+    pvTimerGetTimerID(h) { const tm = S.timers.find(x => x.h === h); return tm ? tm.id : 0; }, xTimerIsTimerActive(h) { const tm = S.timers.find(x => x.h === h); return tm && tm.active ? 1 : 0; },
+    pdMS_TO_TICKS(ms) { return Math.trunc(ms * 500 / 1000); },
+    portYIELD_FROM_ISR() { return 0; }, portEND_SWITCHING_ISR() { return 0; }, wdt_reset() { return 0; }, wdt_disable() { return 0; }, abs(x) { return Math.abs(x); },
+  };
+  const AR = (arr, i, name, line) => { if (i < 0 || i >= arr.length || i !== Math.floor(i)) { warn("ar" + name + line, `ligne ${line} : ${name}[${i}] est en dehors du tableau (cases 0 à ${arr.length - 1}) : la carte lit une valeur au hasard.`); return (i * 37 + 0x5A) & 255; } return arr[i]; };
+  const AW = (arr, i, v, name, line) => { if (i < 0 || i >= arr.length) { warn("aw" + name + line, `ligne ${line} : écriture dans ${name}[${i}], en dehors du tableau.`); return v; } arr[i] = v; return v; };
+  const IDIV = (a, b, line) => { if (b === 0) { warn("div" + line, `ligne ${line} : division par zéro.`); return 0; } return Math.trunc(a / b); };
+  const IMOD = (a, b, line) => { if (b === 0) { warn("div" + line, `ligne ${line} : division par zéro.`); return 0; } return a % b; };
+  M.load = (comp) => {
+    const f = new Function("K", "G", "U", "A", "ISRS", "IOR", "IOW", "AR", "AW", "IDIV", "IMOD", "W8u", "W8s", "W16u", "W16s", "W32u", "W32s", comp.init + comp.code);
+    f(K, G, U, A, ISRS, IOR, IOW, AR, AW, IDIV, IMOD, RT.W8u, RT.W8s, RT.W16u, RT.W16s, RT.W32u, RT.W32s);
+    S.main = { name: "main", gen: U.main(), prio: -1 };
+  };
+  // --- boucle de simulation jusqu'au cycle « target » (budget en ms de calcul)
+  M.run = (target, budgetMs) => {
+    const t0 = performance.now(); let n = 0;
+    while (K.c < target && !M.err && !M.halted) {
+      if ((++n & 63) === 0 && performance.now() - t0 > budgetMs) return false;
+      while (M.events.length && M.events[0].c <= K.c) M.events.shift().fn();
+      if (S.started && K.c >= S.nextTick) { S.nextTick += CYC_TICK; if (Ieff()) { K.c += 60; doTick(); } else S.tickPend = true; continue; }
+      if (S.tickPend && Ieff()) { S.tickPend = false; doTick(); continue; }
+      if (Ieff()) { const b = pendingInt(); if (b >= 0) { runISR(b); continue; } }
+      let ctx = S.started ? S.cur : S.main;
+      if (S.started && !ctx) { ctx = S.cur = pick(); if (ctx) K.c += 40; }
+      const lim = Math.min(target, S.started ? S.nextTick : Infinity, M.events.length ? M.events[0].c : Infinity);
+      if (!ctx) { if (!S.started) { M.halted = true; M.log.push({ type: "warn", msg: "main() est terminée : le programme s'arrête (il manque une boucle while(1) ?)", t: K.c }); break; } S.idleC += Math.max(0, lim - K.c); K.c = Math.max(K.c, lim); continue; }
+      K.lim = lim;
+      const c0 = K.c; let r;
+      try { r = ctx.gen.next(); } catch (e) { fail(e instanceof RangeError ? "trop d'appels de fonctions imbriqués (récursion infinie ?)" : "erreur interne : " + e.message); break; }
+      if (ctx.prio >= 0) ctx.run += K.c - c0;
+      if (r.done) {
+        if (ctx === S.main) { S.main = null; M.halted = true; M.log.push({ type: "warn", msg: "main() est terminée : le programme s'arrête (il manque une boucle while(1) ?)", t: K.c }); }
+        else { fail(`la tâche « ${ctx.name} » est sortie de sa fonction : une tâche doit tourner dans une boucle infinie while(1)`); }
+        continue;
+      }
+      if (r.value === START) {
+        S.main = null; S.started = true; S.Ien = true; S.nextTick = K.c + CYC_TICK; S.cur = null;
+        if (!S.tasks.length && !S.timers.length) M.log.push({ type: "warn", msg: "vTaskStartScheduler() sans aucune tâche créée : seule la tâche inactive tourne.", t: K.c });
+      }
+    }
+    return true;
+  };
+  return M;
+}
+if (typeof module !== "undefined") module.exports = { compileC, createMachine, CErr, CYC_TICK };
+</script>
+<script>
+{
+const PRESETS=[{"nom": "Premier test : chenillard sur les LEDs (sans FreeRTOS)", "code": "#include <avr/io.h>\n#include <util/delay.h>\n\n// Sans FreeRTOS : une LED allumée à la fois (chenillard)\nint main(void)\n{\n    unsigned char k = 0;\n\n    DDRA = 0xFF;            // port A en sortie\n    DDRC = 0xF0;\n    PORTC = 0x10;           // on choisit les LEDs\n\n    while (1)\n    {\n        PORTA = (1 << k);   // allume la LED numéro k\n        _delay_ms(200);     // attend 200 ms\n        k++;\n        if (k == 8)\n            k = 0;\n    }\n}\n"}, {"nom": "3.2 Un premier code", "code": "#include <avr/io.h>\n#include <freeRTOS.h>\n#include <task.h>\n\nconst unsigned char codeAff[10] =\n    { 0x7E, 0x0C, 0x37, 0x1F, 0x4D, 0x5B, 0x7B, 0x0E, 0x7F, 0x5F };\n\nvoid compteur()\n{\n    TickType_t reveil = 0;\n    unsigned char i;\n\n    PORTC = 0x40;                       // afficheur du centre\n    while (1)\n    {\n        for (i = 0; i < 3; i++)\n        {\n            PORTA = codeAff[i];         // affiche 0, puis 1, puis 2\n            vTaskDelay(50);             // 50 ticks = 100 ms\n        }\n        vTaskDelayUntil(&reveil, 500);  // rendez-vous toutes les 1 s\n    }\n}\n\nint main(void)\n{\n    DDRA = 0xFF;\n    DDRC = 0xF0;\n    xTaskCreate(compteur, \"cpt\", 128, NULL, 2, NULL);\n    vTaskStartScheduler();\n    while (1)\n    {\n    }\n}\n"}, {"nom": "3.3 Second code du polycopié (compte de 5 à 9)", "code": "#include <avr/io.h>\n#include <freeRTOS.h>\n#include <task.h>\n\nconst unsigned char codeAff[10] =\n    { 0x7E, 0x0C, 0x37, 0x1F, 0x4D, 0x5B, 0x7B, 0x0E, 0x7F, 0x5F };\n\n// Code du polycopié : on ne voit que 5, 6, 7, 8, 9. Pourquoi ?\nvoid compteur()\n{\n    TickType_t reveil = 0;\n    unsigned char i;\n\n    PORTC = 0x40;                           // afficheur du centre\n    while (1)\n    {\n        for (i = 0; i < 10; i++)\n        {\n            PORTA = codeAff[i];\n            vTaskDelayUntil(&reveil, 100);  // 100 ticks = 200 ms\n        }\n        vTaskDelay(500);                    // pause de 1 s\n        // correction : ajouter  reveil = xTaskGetTickCount();\n    }\n}\n\nint main(void)\n{\n    DDRA = 0xFF;\n    DDRC = 0xF0;\n    xTaskCreate(compteur, \"cpt\", 128, NULL, 2, NULL);\n    vTaskStartScheduler();\n    while (1)\n    {\n    }\n}\n"}, {"nom": "3.4 Compteur 3 digits", "code": "#include <avr/io.h>\n#include <freeRTOS.h>\n#include <task.h>\n\nconst unsigned char codeAff[10] =\n    { 0x7E, 0x0C, 0x37, 0x1F, 0x4D, 0x5B, 0x7B, 0x0E, 0x7F, 0x5F };\n\nunsigned int n = 0;     // compteur de 0 à 999\n\n// +1 à chaque tick, et un seul chiffre affiché par tick\nvoid compteur()\n{\n    TickType_t reveil = 0;\n\n    while (1)\n    {\n        n++;\n        if (n == 1000) n = 0;\n        PORTC = 0x00;                   // centaines à gauche\n        PORTA = codeAff[n / 100];\n        PORTC = 0x80;\n        vTaskDelayUntil(&reveil, 1);\n\n        n++;\n        if (n == 1000) n = 0;\n        PORTC = 0x00;                   // dizaines au centre\n        PORTA = codeAff[(n / 10) % 10];\n        PORTC = 0x40;\n        vTaskDelayUntil(&reveil, 1);\n\n        n++;\n        if (n == 1000) n = 0;\n        PORTC = 0x00;                   // unités à droite\n        PORTA = codeAff[n % 10];\n        PORTC = 0x20;\n        vTaskDelayUntil(&reveil, 1);\n    }\n}\n\nint main(void)\n{\n    DDRA = 0xFF;\n    DDRC = 0xF0;\n    xTaskCreate(compteur, \"cpt\", 128, NULL, 2, NULL);\n    vTaskStartScheduler();\n    while (1)\n    {\n    }\n}\n"}, {"nom": "4.1 Compteur / décompteur (4 cas)", "code": "#include <avr/io.h>\n#include <freeRTOS.h>\n#include <task.h>\n\nconst unsigned char codeAff[10] =\n    { 0x7E, 0x0C, 0x37, 0x1F, 0x4D, 0x5B, 0x7B, 0x0E, 0x7F, 0x5F };\n\n// Les 4 cas : ne changer que ces 3 lignes\n#define PRIO_CPT    2   // cas 1 : 2   cas 2 : 1   cas 3 : 1   cas 4 : 1\n#define PRIO_DECPT  1   // cas 1 : 1   cas 2 : 1   cas 3 : 2   cas 4 : 1\n#define DECALAGE    0   // cas 4 : 64 (128 ms), sinon 0\n\nvoid compteur()             // afficheur de droite\n{\n    TickType_t reveil = 0;\n    unsigned char n = 0;\n\n    while (1)\n    {\n        n++;\n        if (n == 10) n = 0;\n        PORTC = 0x00;\n        PORTA = codeAff[n];\n        PORTC = 0x20;\n        vTaskDelayUntil(&reveil, 128);  // 128 ticks = 256 ms\n    }\n}\n\nvoid decompteur()           // afficheur de gauche\n{\n    TickType_t reveil = 0;\n    unsigned char n = 0;\n\n    vTaskDelayUntil(&reveil, DECALAGE); // cas 4 : démarre 128 ms plus tard\n    while (1)\n    {\n        if (n == 0) n = 10;\n        n--;\n        PORTC = 0x00;\n        PORTA = codeAff[n];\n        PORTC = 0x80;\n        vTaskDelayUntil(&reveil, 128);\n    }\n}\n\nint main(void)\n{\n    DDRA = 0xFF;\n    DDRC = 0xF0;\n    xTaskCreate(compteur,   \"cpt\",   128, NULL, PRIO_CPT,   NULL);\n    xTaskCreate(decompteur, \"decpt\", 128, NULL, PRIO_DECPT, NULL);\n    vTaskStartScheduler();\n    while (1)\n    {\n    }\n}\n"}, {"nom": "4.2 Tâche d'affichage", "code": "#include <avr/io.h>\n#include <freeRTOS.h>\n#include <task.h>\n\nconst unsigned char codeAff[10] =\n    { 0x7E, 0x0C, 0x37, 0x1F, 0x4D, 0x5B, 0x7B, 0x0E, 0x7F, 0x5F };\n\nvolatile unsigned char droite = 0;  // écrite par compteur\nvolatile unsigned char gauche = 9;  // écrite par decompteur\n\nvoid compteur()\n{\n    TickType_t reveil = 0;\n    while (1)\n    {\n        vTaskDelayUntil(&reveil, 128);  // toutes les 256 ms\n        droite++;\n        if (droite == 10) droite = 0;\n    }\n}\n\nvoid decompteur()\n{\n    TickType_t reveil = 0;\n    while (1)\n    {\n        vTaskDelayUntil(&reveil, 128);  // toutes les 256 ms\n        if (gauche == 0) gauche = 10;\n        gauche--;\n    }\n}\n\nvoid affichage()                        // la SEULE qui touche aux ports\n{\n    TickType_t reveil = 0;\n    while (1)\n    {\n        PORTC = 0x00;                   // éteindre\n        PORTA = codeAff[gauche];        // motif\n        PORTC = 0x80;                   // allumer à gauche\n        vTaskDelayUntil(&reveil, 1);\n\n        PORTC = 0x00;\n        PORTA = codeAff[droite];\n        PORTC = 0x20;                   // allumer à droite\n        vTaskDelayUntil(&reveil, 1);\n    }\n}\n\nint main(void)\n{\n    DDRA = 0xFF;\n    DDRC = 0xF0;\n    xTaskCreate(compteur,   \"cpt\",   128, NULL, 1, NULL);\n    xTaskCreate(decompteur, \"decpt\", 128, NULL, 1, NULL);\n    xTaskCreate(affichage,  \"aff\",   128, NULL, 2, NULL);\n    vTaskStartScheduler();\n    while (1)\n    {\n    }\n}\n"}, {"nom": "4.3 Interruption INT0", "code": "#include <avr/io.h>\n#include <avr/interrupt.h>\n#include <freeRTOS.h>\n#include <task.h>\n\nconst unsigned char codeAff[10] =\n    { 0x7E, 0x0C, 0x37, 0x1F, 0x4D, 0x5B, 0x7B, 0x0E, 0x7F, 0x5F };\n\nvolatile unsigned char droite = 0;  // écrite par compteur\nvolatile unsigned char gauche = 9;  // écrite par l'interruption\n\nvoid compteur()\n{\n    TickType_t reveil = 0;\n    while (1)\n    {\n        vTaskDelayUntil(&reveil, 128);  // toutes les 256 ms\n        droite++;\n        if (droite == 10) droite = 0;\n    }\n}\n\nISR(INT0_vect)                      // lancée à chaque appui sur INT0\n{\n    if (gauche == 0) gauche = 10;\n    gauche--;\n}\n\nvoid affichage()                        // la SEULE qui touche aux ports\n{\n    TickType_t reveil = 0;\n    while (1)\n    {\n        PORTC = 0x00;\n        PORTA = codeAff[gauche];\n        PORTC = 0x80;                   // gauche\n        vTaskDelayUntil(&reveil, 1);\n\n        PORTC = 0x00;\n        PORTA = codeAff[droite];\n        PORTC = 0x20;                   // droite\n        vTaskDelayUntil(&reveil, 1);\n    }\n}\n\nint main(void)\n{\n    DDRA = 0xFF;\n    DDRC = 0xF0;\n\n    DDRD &= ~(1 << PD0);    // PD0 (INT0) en entrée\n    PORTD |= (1 << PD0);    // résistance de tirage\n    EICRA = 0b00000010;     // INT0 sur front descendant (appui)\n    EIFR  = 0b00000001;     // efface une demande en attente\n    EIMSK = 0b00000001;     // active INT0\n    sei();                  // autorise les interruptions\n\n    xTaskCreate(compteur,  \"cpt\", 128, NULL, 1, NULL);\n    xTaskCreate(affichage, \"aff\", 128, NULL, 2, NULL);\n    vTaskStartScheduler();\n    while (1)\n    {\n    }\n}\n"}, {"nom": "5.1 Suspendre / réveiller (INT0, INT1)", "code": "#include <avr/io.h>\n#include <avr/interrupt.h>\n#include <freeRTOS.h>\n#include <task.h>\n\nconst unsigned char codeAff[10] =\n    { 0x7E, 0x0C, 0x37, 0x1F, 0x4D, 0x5B, 0x7B, 0x0E, 0x7F, 0x5F };\n\nvolatile unsigned char droite = 0;\nvolatile unsigned char gauche = 0;\nvolatile unsigned char arret = 0;   // 1 : INT0 demande l'arrêt\n\nTaskHandle_t tacheDroite;           // pour désigner la tâche à réveiller\n\nvoid compteurDroite()               // celui qu'on arrête et qu'on relance\n{\n    TickType_t reveil = 0;\n    while (1)\n    {\n        vTaskDelayUntil(&reveil, 128);\n        if (arret == 1)\n        {\n            arret = 0;\n            vTaskSuspend(NULL);             // je m'endors...\n            reveil = xTaskGetTickCount();   // ...réveillé par INT1 : on repart d'ici\n        }\n        droite++;\n        if (droite == 10) droite = 0;\n    }\n}\n\nvoid compteurGauche()               // compte toujours\n{\n    TickType_t reveil = 0;\n    while (1)\n    {\n        vTaskDelayUntil(&reveil, 128);\n        gauche++;\n        if (gauche == 10) gauche = 0;\n    }\n}\n\nISR(INT0_vect)                      // INT0 : arrêter\n{\n    arret = 1;\n}\n\nISR(INT1_vect)                      // INT1 : relancer\n{\n    xTaskResumeFromISR(tacheDroite);\n}\n\nvoid affichage()                        // la SEULE qui touche aux ports\n{\n    TickType_t reveil = 0;\n    while (1)\n    {\n        PORTC = 0x00;\n        PORTA = codeAff[gauche];\n        PORTC = 0x80;                   // gauche\n        vTaskDelayUntil(&reveil, 1);\n\n        PORTC = 0x00;\n        PORTA = codeAff[droite];\n        PORTC = 0x20;                   // droite\n        vTaskDelayUntil(&reveil, 1);\n    }\n}\n\nint main(void)\n{\n    DDRA = 0xFF;\n    DDRC = 0xF0;\n\n    DDRD &= ~0b00000011;    // PD0 (INT0) et PD1 (INT1) en entrée\n    PORTD |= 0b00000011;    // résistances de tirage\n    EICRA = 0b00001010;     // INT0 et INT1 sur front descendant\n    EIFR  = 0b00000011;\n    EIMSK = 0b00000011;     // active INT0 et INT1\n    sei();\n\n    xTaskCreate(compteurDroite, \"cptD\", 128, NULL, 1, &tacheDroite);\n    xTaskCreate(compteurGauche, \"cptG\", 128, NULL, 1, NULL);\n    xTaskCreate(affichage,      \"aff\",  128, NULL, 2, NULL);\n    vTaskStartScheduler();\n    while (1)\n    {\n    }\n}\n"}, {"nom": "6.1 et 6.2 Préemptif / coopératif", "code": "#include <avr/io.h>\n#include <avr/interrupt.h>\n#include <freeRTOS.h>\n#include <task.h>\n\nconst unsigned char codeAff[10] =\n    { 0x7E, 0x0C, 0x37, 0x1F, 0x4D, 0x5B, 0x7B, 0x0E, 0x7F, 0x5F };\n\n// Cas 1 : T1 = 2 et T2 = 1     Cas 2 : T1 = 1 et T2 = 2\n#define PRIO_T1  2\n#define PRIO_T2  1\n\nvolatile unsigned int duree = 0;    // durée mesurée, en ticks\nTaskHandle_t tacheT2;\n\nvoid T1()                           // affiche la durée sur 3 chiffres\n{\n    TickType_t reveil = 0;\n    while (1)\n    {\n        PORTC = 0x00;\n        PORTA = codeAff[duree / 100];\n        PORTC = 0x80;\n        vTaskDelayUntil(&reveil, 1);\n\n        PORTC = 0x00;\n        PORTA = codeAff[(duree / 10) % 10];\n        PORTC = 0x40;\n        vTaskDelayUntil(&reveil, 1);\n\n        PORTC = 0x00;\n        PORTA = codeAff[duree % 10];\n        PORTC = 0x20;\n        vTaskDelayUntil(&reveil, 1);\n    }\n}\n\nvoid T2()                           // long calcul, réveillé par INT0\n{\n    TickType_t debut;\n    long i;\n    while (1)\n    {\n        vTaskSuspend(NULL);         // attend INT0\n        debut = xTaskGetTickCount();\n        for (i = 0; i < 654321; i++)\n            asm(\"NOP\");             // ne fait rien, longtemps\n        duree = xTaskGetTickCount() - debut;\n    }\n}\n\nISR(INT0_vect)\n{\n    xTaskResumeFromISR(tacheT2);\n}\n\nint main(void)\n{\n    DDRA = 0xFF;\n    DDRC = 0xF0;\n    DDRD &= ~0b00000001;\n    PORTD |= 0b00000001;\n    EICRA = 0b00000010;\n    EIFR  = 0b00000001;\n    EIMSK = 0b00000001;\n    sei();\n\n    xTaskCreate(T1, \"T1\", 128, NULL, PRIO_T1, NULL);\n    xTaskCreate(T2, \"T2\", 128, NULL, PRIO_T2, &tacheT2);\n    vTaskStartScheduler();\n    while (1)\n    {\n    }\n}\n"}, {"nom": "7.1 Timers", "code": "#include <avr/io.h>\n#include <avr/interrupt.h>\n#include <freeRTOS.h>\n#include <task.h>\n#include <timers.h>\n\nTimerHandle_t timer1, timer2;\n\nvoid fin1()                 // timer1 fini : éteint PA7\n{\n    PORTA &= ~0b10000000;\n}\n\nvoid fin2()                 // timer2 fini : éteint PA0\n{\n    PORTA &= ~0b00000001;\n}\n\nISR(INT1_vect)\n{\n    PORTA |= 0b10000000;                // allume PA7\n    xTimerStartFromISR(timer1, NULL);   // compte 1 s\n}\n\nISR(INT0_vect)\n{\n    PORTA |= 0b00000001;                // allume PA0\n    xTimerStartFromISR(timer2, NULL);\n}\n\nint main(void)\n{\n    DDRA = 0xFF;\n    DDRC = 0xF0;\n    PORTC = 0x10;           // les LEDs\n    PORTA = 0x00;\n    DDRD &= ~0b00000011;\n    PORTD |= 0b00000011;\n\n    // 500 ticks = 1 s, pdFALSE = une seule fois\n    timer1 = xTimerCreate(\"T1\", 500, pdFALSE, NULL, fin1);\n    timer2 = xTimerCreate(\"T2\", 500, pdFALSE, NULL, fin2);\n\n    EICRA = 0b00001010;\n    EIFR  = 0b00000011;\n    EIMSK = 0b00000011;\n    sei();\n\n    vTaskStartScheduler();  // fait tourner les timers\n    while (1)\n    {\n    }\n}\n"}, {"nom": "8.1 Time slicing", "code": "#include <avr/io.h>\n#include <avr/interrupt.h>\n#include <freeRTOS.h>\n#include <task.h>\n\nTaskHandle_t t0, t1;\n\nvoid tache0()               // LED de droite (PA0)\n{\n    long i;\n    while (1)\n    {\n        vTaskSuspend(NULL); // attend INT0\n        for (i = 0; i < 500000; i++)\n            PORTA = 0b00000001;\n        PORTA = 0;\n    }\n}\n\nvoid tache1()               // LED de gauche (PA7)\n{\n    long i;\n    while (1)\n    {\n        vTaskSuspend(NULL); // attend INT1\n        for (i = 0; i < 500000; i++)\n            PORTA = 0b10000000;\n        PORTA = 0;\n    }\n}\n\nISR(INT0_vect)\n{\n    xTaskResumeFromISR(t0);\n}\n\nISR(INT1_vect)\n{\n    xTaskResumeFromISR(t1);\n}\n\nint main(void)\n{\n    DDRA = 0xFF;\n    DDRC = 0xF0;\n    PORTC = 0x10;           // les LEDs\n    DDRD &= ~0b00000011;\n    PORTD |= 0b00000011;\n    EICRA = 0b00001010;\n    EIFR  = 0b00000011;\n    EIMSK = 0b00000011;\n    sei();\n\n    xTaskCreate(tache0, \"t0\", 128, NULL, 1, &t0);   // même priorité\n    xTaskCreate(tache1, \"t1\", 128, NULL, 1, &t1);\n    vTaskStartScheduler();\n    while (1)\n    {\n    }\n}\n"}, {"nom": "Clavier : affiche la touche appuyée", "code": "#include <avr/io.h>\n#include <freeRTOS.h>\n#include <task.h>\n\nconst unsigned char codeAff[10] =\n    { 0x7E, 0x0C, 0x37, 0x1F, 0x4D, 0x5B, 0x7B, 0x0E, 0x7F, 0x5F };\n\nconst unsigned char codeTouche[10] =\n    { 0x41, 0x88, 0x48, 0x28, 0x84, 0x44, 0x24, 0x82, 0x42, 0x22 };\n\nunsigned char chiffre = 0;          // dernière touche appuyée\n\nvoid clavier()\n{\n    TickType_t reveil = 0;\n    unsigned char i;\n    while (1)\n    {\n        PORTA = 0x00;                       // bus vidé\n        for (i = 0; i < 10; i++)\n        {\n            PORTC = codeTouche[i];          // alimente la colonne de la touche i\n            if (PINC == codeTouche[i])      // le 1 ressort par sa ligne ?\n                chiffre = i;\n        }\n        PORTC = 0x00;\n        PORTA = codeAff[chiffre];\n        PORTC = 0x20;                       // afficheur de droite\n        vTaskDelayUntil(&reveil, 10);       // toutes les 20 ms\n    }\n}\n\nint main(void)\n{\n    DDRA = 0xFF;\n    DDRC = 0xF0;\n    xTaskCreate(clavier, \"clav\", 128, NULL, 2, NULL);\n    vTaskStartScheduler();\n    while (1)\n    {\n    }\n}\n"}];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const SEG={1:"M14 6h32l-4 6H18z",2:"M47 7l3 3-2 30-5 3-1-30z",3:"M48 48l-2 30-3 3-5-6 2-23z",4:"M12 82l4-6h22l6 6z",5:"M11 47l5 4-2 23-4 6-2-3z",6:"M12 9l5 4-2 27-4 4-3-3z",0:"M15 45l4-4h24l4 4-4 4H19z"};
+const noms=["Gauche 0x80","Centre 0x40","Droite 0x20"];
+$("affs").innerHTML=noms.map((n,d)=>`<div class="aff"><svg viewBox="0 0 64 90" aria-label="Afficheur ${n}">${[0,1,2,3,4,5,6].map(s=>`<path id="s${d}_${s}" d="${SEG[s]}" fill="#2a0c0a"/>`).join("")}<circle id="s${d}_7" cx="56" cy="82" r="3.4" fill="#2a0c0a"/></svg><span class="lab">${n}</span></div>`).join("");
+$("leds").innerHTML=[7,6,5,4,3,2,1,0].map(b=>`<span class="led"><i id="l${b}"></i><span class="lab">PA${b}</span></span>`).join("");
+const KEYS=["1","2","3","A","4","5","6","B","7","8","9","C","*","0","#","D"];
+$("kp").innerHTML=KEYS.map(k=>`<button class="k" data-k="${k}" aria-label="Touche ${k}">${k}</button>`).join("");
+// --- éditeur
+const src=$("src"),gut=$("gut");
+const hl=$("hl");
+const KW=new Set("auto break case char const continue default do double else enum extern float for goto if inline int long register return short signed sizeof static struct switch typedef union unsigned void volatile while asm __asm__".split(" "));
+const escH=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const RX=/(\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*)|(^[ \t]*#[^\n]*)|("(?:\\.|[^"\\\n])*"?)|('(?:\\.|[^'\\\n])*'?)|(\b0[xX][0-9a-fA-F]+\b|\b0[bB][01]+\b|\b\d+(?:\.\d+)?[uUlLfF]*\b)|([A-Za-z_]\w*)|([-+*/%=<>!&|^~?:;,.()\[\]{}])/gm;
+// paires de parenthèses / accolades / crochets (hors commentaires et chaînes)
+function paires(t){
+  const pair=new Map(),bad=new Set(),st=[];const O="([{",C=")]}";
+  for(let i=0;i<t.length;i++){
+    const c=t[i];
+    if(c==="/"&&t[i+1]==="/"){while(i<t.length&&t[i]!=="\n")i++;continue}
+    if(c==="/"&&t[i+1]==="*"){i+=2;while(i<t.length&&!(t[i]==="*"&&t[i+1]==="/"))i++;i++;continue}
+    if(c==='"'||c==="'"){const q=c;i++;while(i<t.length&&t[i]!==q&&t[i]!=="\n"){if(t[i]==="\\")i++;i++}continue}
+    if(c==="#"&&(i===0||t[i-1]==="\n"||/^[ \t]*$/.test(t.slice(t.lastIndexOf("\n",i-1)+1,i)))){while(i<t.length&&t[i]!=="\n")i++;continue}
+    if(O.includes(c))st.push(i);
+    else if(C.includes(c)){const j=st.pop();if(j===undefined||O.indexOf(t[j])!==C.indexOf(c)){bad.add(i);if(j!==undefined)bad.add(j)}else{pair.set(i,j);pair.set(j,i)}}
+  }
+  st.forEach(j=>bad.add(j));return {pair,bad};
+}
+let marque=new Map();   // position -> classe en plus
+let occ=null;           // mot sélectionné : toutes ses apparitions sont surlignées
+function calcMarques(){
+  marque=new Map();const t=src.value,a=src.selectionStart;
+  occ=null;
+  if(src.selectionStart!==src.selectionEnd){
+    const w=t.slice(src.selectionStart,src.selectionEnd);
+    const okBord=(src.selectionStart===0||!/\w/.test(t[src.selectionStart-1]))&&!/\w/.test(t[src.selectionEnd]||" ");
+    if(/^[A-Za-z_]\w*$/.test(w)&&okBord)occ=w;
+    return;
+  }
+  const P=paires(t);
+  for(const i of [a-1,a]){if(i<0||i>=t.length||!"()[]{}".includes(t[i]))continue;
+    if(P.pair.has(i)){marque.set(i,"bm");marque.set(P.pair.get(i),"bm")}else if(P.bad.has(i))marque.set(i,"bx");break}
+}
+function colorer(t){
+  const h=t.replace(RX,(m,cm,pp,sg,ch,nb,id,op,off)=>cm?`<span class="cm">${escH(cm)}</span>`:pp?`<span class="pp">${escH(pp)}</span>`:sg?`<span class="sg">${escH(sg)}</span>`:ch?`<span class="ch">${escH(ch)}</span>`:nb?`<span class="nb">${nb}</span>`:id?(KW.has(id)?`<span class="kw${id===occ?" oc":""}">${id}</span>`:id===occ?`<span class="oc">${id}</span>`:id):`<span class="op${marque.has(off)?" "+marque.get(off):""}">${escH(op)}</span>`);
+  return h.split("\n").map(l=>l.replace(/^((?: {4})+)/,g=>g.match(/ {4}/g).map(()=>'<span class="ig">    </span>').join(""))).join("\n");   // guides d'indentation
+}
+function rendu(){calcMarques();hl.innerHTML=colorer(src.value)+"\n ";sync()}
+function lines(){const n=src.value.split("\n").length;gut.textContent=Array.from({length:n},(_,i)=>i+1).join("\n");rendu()}
+let rq=0;document.addEventListener("selectionchange",()=>{if(document.activeElement!==src||rq)return;rq=requestAnimationFrame(()=>{rq=0;rendu()})});
+function sync(){hl.scrollTop=src.scrollTop;hl.scrollLeft=src.scrollLeft;gut.scrollTop=src.scrollTop}
+src.addEventListener("input",()=>{lines();try{localStorage.setItem("simtp-code",src.value)}catch(e){}});
+src.addEventListener("scroll",sync);
+// --- complétion automatique : propose les noms pendant la frappe
+const AC_API=[
+ ["xTaskCreate","fonction","xTaskCreate(fonction, \"nom\", 128, NULL, priorité, NULL)","Crée une tâche (dernier paramètre : &handle pour pouvoir la désigner)",1],
+ ["vTaskStartScheduler","fonction","vTaskStartScheduler()","Lance l'ordonnanceur : ne revient jamais",1],
+ ["vTaskDelay","fonction","vTaskDelay(ticks)","Dort n ticks à partir de maintenant (1 tick = 2 ms)",1],
+ ["vTaskDelayUntil","fonction","vTaskDelayUntil(&reveil, ticks)","Rendez-vous à date fixe : tâches périodiques",1],
+ ["xTaskGetTickCount","fonction","xTaskGetTickCount()","Heure actuelle, en ticks depuis le démarrage",1],
+ ["xTaskGetTickCountFromISR","fonction","xTaskGetTickCountFromISR()","Heure actuelle, depuis une ISR",1],
+ ["vTaskSuspend","fonction","vTaskSuspend(NULL)","Suspend une tâche (NULL : elle-même) — interdit dans une ISR",1],
+ ["vTaskResume","fonction","vTaskResume(handle)","Réveille une tâche suspendue (depuis une tâche)",1],
+ ["xTaskResumeFromISR","fonction","xTaskResumeFromISR(handle)","Réveille une tâche suspendue, depuis une ISR",1],
+ ["taskYIELD","fonction","taskYIELD()","Rend la main aux autres tâches de même priorité",1],
+ ["taskENTER_CRITICAL","fonction","taskENTER_CRITICAL()","Début de section critique : plus d'interruption",1],
+ ["taskEXIT_CRITICAL","fonction","taskEXIT_CRITICAL()","Fin de section critique",1],
+ ["xTimerCreate","fonction","xTimerCreate(\"nom\", ticks, pdFALSE, NULL, fonctionFin)","Crée un timer logiciel (pdFALSE : une seule fois)",1],
+ ["xTimerStart","fonction","xTimerStart(timer, 0)","Lance (ou relance) un timer",1],
+ ["xTimerStartFromISR","fonction","xTimerStartFromISR(timer, NULL)","Lance un timer depuis une ISR",1],
+ ["xTimerStop","fonction","xTimerStop(timer, 0)","Arrête un timer",1],
+ ["sei","fonction","sei()","Autorise les interruptions (interrupteur général)",1],
+ ["cli","fonction","cli()","Interdit les interruptions",1],
+ ["_delay_ms","fonction","_delay_ms(ms)","Attente active (sans FreeRTOS ; à éviter dans une tâche)",1],
+ ["_delay_us","fonction","_delay_us(us)","Attente active en microsecondes",1],
+ ["pdMS_TO_TICKS","fonction","pdMS_TO_TICKS(ms)","Convertit des ms en ticks",1],
+ ["ISR","interruption","ISR(INT0_vect) { ... }","Procédure d'interruption (en dehors de toute fonction)",1],
+ ["INT0_vect","vecteur","INT0_vect","Interruption du bouton INT0 (PD0)"],["INT1_vect","vecteur","INT1_vect","Interruption du bouton INT1 (PD1)"],
+ ["EICRA","registre","EICRA","Choix du front : 2 bits par INT (10 = descendant)"],["EIMSK","registre","EIMSK","Active chaque interruption (bit 0 : INT0, bit 1 : INT1)"],
+ ["EIFR","registre","EIFR","Drapeaux en attente (écrire 1 pour effacer)"],
+ ["TickType_t","type","TickType_t","Type des dates et durées en ticks"],["TaskHandle_t","type","TaskHandle_t","Désigne une tâche (rempli par xTaskCreate)"],
+ ["TimerHandle_t","type","TimerHandle_t","Désigne un timer (rempli par xTimerCreate)"],
+ ["pdTRUE","constante","pdTRUE","vrai (1)"],["pdFALSE","constante","pdFALSE","faux (0)"],["NULL","constante","NULL","rien (0)"],
+ ["portTICK_PERIOD_MS","constante","portTICK_PERIOD_MS","durée d'un tick en ms (2)"],
+];
+for(const L of "ABCD"){AC_API.push(["PORT"+L,"registre","PORT"+L,"Écrire sur le port "+L+" (ou activer les tirages en entrée)"],["DDR"+L,"registre","DDR"+L,"Direction du port "+L+" : 1 sortie, 0 entrée"],["PIN"+L,"registre","PIN"+L,"Lire le niveau des broches du port "+L])}
+for(let b=0;b<8;b++)AC_API.push(["PD"+b,"constante","PD"+b,"numéro de la broche "+b+" du port D"]);
+["INT0","INT1","INTF0","INTF1"].forEach(n=>AC_API.push([n,"constante",n,"numéro de bit ("+n.slice(-1)+")"]));
+"volatile unsigned char int long void const while return switch case break default continue else static".split(" ").forEach(k=>AC_API.push([k,"mot-clé",k,""]));
+const ac=$("ac"),acl=$("acl"),acs=$("acs");let acItems=[],acSel=0,acStart=0;
+const TYPES_RE="(?:volatile\\s+|const\\s+|static\\s+)*(?:unsigned\\s+char|unsigned\\s+int|unsigned\\s+long|signed\\s+char|char|int|long|void|uint8_t|uint16_t|uint32_t|int8_t|int16_t|TickType_t|TaskHandle_t|TimerHandle_t|BaseType_t)";
+function motsDuCode(){
+  const v=src.value.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,""),out=new Map();
+  for(const m of v.matchAll(new RegExp("\\b"+TYPES_RE+"\\s+\\**\\s*([A-Za-z_]\\w*)\\s*\\(","g")))out.set(m[1],["fonction",m[1]+"()","fonction de votre programme",1]);
+  for(const m of v.matchAll(new RegExp("\\b"+TYPES_RE+"\\s+([A-Za-z_]\\w*(?:\\s*\\[[^\\]]*\\])?(?:\\s*=[^,;(]*)?(?:\\s*,\\s*[A-Za-z_]\\w*(?:\\s*\\[[^\\]]*\\])?(?:\\s*=[^,;(]*)?)*)\\s*;","g")))
+    for(const part of m[1].split(",")){const n=(/^\s*([A-Za-z_]\w*)/.exec(part)||[])[1];if(n&&!out.has(n))out.set(n,["variable",n,"variable de votre programme"])}
+  for(const m of v.matchAll(/#define\s+([A-Za-z_]\w*)/g))out.set(m[1],["constante",m[1],"#define de votre programme"]);
+  return out;
+}
+function acClose(){ac.hidden=true;acItems=[]}
+function acOpen(force){
+  const a=src.selectionStart;if(a!==src.selectionEnd)return acClose();
+  const v=src.value,deb=v.lastIndexOf("\n",a-1)+1,avant=v.slice(deb,a);
+  if(/\/\//.test(avant)||((avant.match(/"/g)||[]).length%2))return acClose();
+  const m=/[A-Za-z_]\w*$/.exec(avant);const mot=m?m[0]:"";
+  if(!force&&mot.length<2)return acClose();
+  acStart=a-mot.length;const low=mot.toLowerCase();
+  const all=new Map();for(const [n,k,sg,d,f] of AC_API)all.set(n,[k,sg,d,f]);
+  for(const [n,x] of motsDuCode())all.set(n,x);
+  let L=[...all].filter(([n])=>n!==mot&&n.toLowerCase().startsWith(low));
+  if(L.length<8&&low.length>=2)L=L.concat([...all].filter(([n])=>n!==mot&&!n.toLowerCase().startsWith(low)&&n.toLowerCase().includes(low)));
+  const rang=k=>({variable:0,fonction:1,registre:2,constante:3,type:4,"mot-clé":5})[k]??6;
+  L.sort((x,y)=>(x[1][2]==="fonction de votre programme"||x[1][2]==="variable de votre programme"?0:1)-(y[1][2]==="fonction de votre programme"||y[1][2]==="variable de votre programme"?0:1)||rang(x[1][0])-rang(y[1][0])||x[0].length-y[0].length||x[0].localeCompare(y[0]));
+  acItems=L.slice(0,40);if(!acItems.length)return acClose();
+  acSel=0;acDraw();
+  // position sous le curseur
+  const ligneN=v.slice(0,a).split("\n").length-1,col=a-deb;
+  const cv=acDraw.cv||(acDraw.cv=document.createElement("canvas").getContext("2d"));cv.font=getComputedStyle(src).font;const cw=cv.measureText("MMMMMMMMMM").width/10;
+  const box=src.parentElement.getBoundingClientRect();
+  let x=10+(col-mot.length)*cw-src.scrollLeft,y=8+(ligneN+1)*20-src.scrollTop+2;
+  ac.hidden=false;
+  x=Math.max(4,Math.min(x,box.width-ac.offsetWidth-4));
+  if(y+ac.offsetHeight>box.height-4)y=Math.max(4,y-20-ac.offsetHeight-4);
+  ac.style.left=x+"px";ac.style.top=y+"px";
+}
+function acDraw(){
+  acl.innerHTML=acItems.map(([n,x],i)=>`<li role="option" data-i="${i}" class="${i===acSel?"sel":""}">${esc(n)}<span>${esc(x[0])}</span></li>`).join("");
+  const it=acItems[acSel];acs.innerHTML=it?`${esc(it[1][1])}${it[1][2]?`<i>${esc(it[1][2])}</i>`:""}`:"";
+  const li=acl.children[acSel];if(li)li.scrollIntoView({block:"nearest"});
+}
+function acAccept(){
+  const it=acItems[acSel];if(!it)return acClose();
+  const [n,x]=it;const a=src.selectionStart;
+  src.setSelectionRange(acStart,a);
+  if(x[3]&&n!=="ISR"&&src.value[a]!=="(")ins(n+"()",1);       // fonction : parenthèses, curseur dedans
+  else if(n==="ISR"&&src.value[a]!=="(")ins("ISR(INT0_vect)",0);
+  else ins(n,0);
+  acClose();
+}
+acl.addEventListener("mousedown",e=>{const li=e.target.closest("li");if(li){e.preventDefault();acSel=+li.dataset.i;acAccept()}});
+src.addEventListener("keydown",e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key===" "){e.preventDefault();acOpen(true);return}
+  if(ac.hidden)return;
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();e.stopImmediatePropagation();acSel=(acSel+(e.key==="ArrowDown"?1:-1)+acItems.length)%acItems.length;acDraw();return}
+  if(e.key==="Enter"||e.key==="Tab"){e.preventDefault();e.stopImmediatePropagation();acAccept();return}
+  if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();acClose();return}
+},true);
+src.addEventListener("input",e=>{if(e.inputType&&(e.inputType.startsWith("insertText")||e.inputType==="deleteContentBackward"))acOpen(false);else acClose()});
+src.addEventListener("blur",()=>setTimeout(acClose,150));
+src.addEventListener("scroll",acClose);
+src.addEventListener("click",acClose);
+// --- saisie assistée, comme Code::Blocks : indentation automatique et accolades
+function ins(t,back){ // insère t à la place de la sélection (annulable avec Ctrl+Z), recule le curseur de back
+  src.focus();
+  if(!document.execCommand||!document.execCommand("insertText",false,t)){src.setRangeText(t,src.selectionStart,src.selectionEnd,"end");src.dispatchEvent(new Event("input"))}
+  if(back){const c=src.selectionStart-back;src.setSelectionRange(c,c)}
+}
+src.addEventListener("keydown",e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
+  const v=src.value,a=src.selectionStart,b=src.selectionEnd;
+  const deb=v.lastIndexOf("\n",a-1)+1, ligne=v.slice(deb,a), ind=(/^[ \t]*/.exec(ligne)||[""])[0];
+  const apres=v.slice(b,v.indexOf("\n",b)<0?v.length:v.indexOf("\n",b));
+  if(e.key==="Tab"){e.preventDefault();ins("    ");return}
+  if(e.key==="Enter"){
+    e.preventDefault();
+    const t=ligne.trimEnd();
+    if(t.endsWith("{")&&apres.trimStart().startsWith("}")){ins("\n"+ind+"    \n"+ind,("\n"+ind).length);return}  // {|}  ->  bloc ouvert
+    if(t.endsWith("{"))return ins("\n"+ind+"    ");
+    if(/^\s*(if|while|for|else if)\b.*\)\s*$/.test(t)||/^\s*(else|do)\s*$/.test(t))return ins("\n"+ind+"    ");  // if (...) sans accolade
+    const avant=v.slice(v.lastIndexOf("\n",deb-2)+1,Math.max(0,deb-1)).trimEnd();     // ligne du dessus
+    if(t.endsWith(";")&&(/^\s*(if|while|for|else if)\b.*\)$/.test(avant)||/^\s*(else|do)$/.test(avant)))return ins("\n"+ind.slice(0,Math.max(0,ind.length-4)));  // fin de l'instruction unique
+    return ins("\n"+ind);
+  }
+  if(e.key==="{"&&a===b&&apres.trim()===""){e.preventDefault();ins("{}",1);return}
+  if(e.key==="("&&a===b&&/^\s*($|[)};,])/.test(apres)){e.preventDefault();ins("()",1);return}
+  if(e.key==="["&&a===b&&/^\s*($|[)\]};,])/.test(apres)){e.preventDefault();ins("[]",1);return}
+  if((e.key===")"&&v[a]===")"||e.key==="]"&&v[a]==="]"||e.key==="}"&&v[a]==="}")&&a===b){e.preventDefault();src.setSelectionRange(a+1,a+1);return}
+  if(e.key==="}"&&a===b&&/^[ \t]+$/.test(ligne)){e.preventDefault();src.setSelectionRange(deb+Math.max(0,ind.length-4),a);ins("}");return} // désindente
+  if(e.key==="Backspace"&&a===b&&a>0&&((v[a-1]==="("&&v[a]===")")||(v[a-1]==="{"&&v[a]==="}")||(v[a-1]==="["&&v[a]==="]"))){e.preventDefault();src.setSelectionRange(a-1,a+1);ins("");return}
+});
+// --- mes programmes : base de données de la page (par personne), sinon ce navigateur
+let mes={};            // nom -> {code, id}
+let store=null;        // {save(nom,code), del(nom)}
+function menu(sel){
+  const noms=Object.keys(mes).sort((a,b)=>a.localeCompare(b,"fr"));
+  $("ex").innerHTML=`<option value="">Choisir…</option>`+(noms.length?`<optgroup label="Mes programmes">${noms.map(n=>`<option value="m:${esc(n)}">${esc(n)}</option>`).join("")}</optgroup>`:"")+
+    `<optgroup label="Exemples du TP">${PRESETS.map((p,i)=>`<option value="e:${i}">${esc(p.nom)}</option>`).join("")}</optgroup>`;
+  $("ex").value=sel||"";
+}
+function setCode(c){src.value=c;lines();try{localStorage.setItem("simtp-code",src.value)}catch(e){}}
+$("ex").onchange=()=>{const v=$("ex").value;if(v.startsWith("e:")){setCode(PRESETS[+v.slice(2)].code);$("nom").value="";$("del").disabled=true}
+  else if(v.startsWith("m:")){const n=v.slice(2).replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;/g,"'");if(mes[n]){setCode(mes[n].code);$("nom").value=n;$("del").disabled=false}}};
+const docId=n=>"prog-"+Array.from(new TextEncoder().encode(n)).map(b=>b.toString(16).padStart(2,"0")).join("").slice(0,180);
+function localStore(why){
+  try{mes=JSON.parse(localStorage.getItem("simtp-progs")||"{}")}catch(e){mes={}}
+  for(const n in mes)if(typeof mes[n]==="string")mes[n]={code:mes[n]};
+  const persist=()=>{try{const o={};for(const n in mes)o[n]=mes[n].code;localStorage.setItem("simtp-progs",JSON.stringify(o));return true}catch(e){return false}};
+  store={save:async(n,c)=>{mes[n]={code:c};if(!persist())throw new Error("stockage du navigateur indisponible")},del:async n=>{delete mes[n];persist()}};
+  $("svst").textContent="Mes programmes sont gardés dans ce navigateur seulement"+(why?" ("+why+")":"")+".";menu();
+}
+(async()=>{
+  try{
+    const db=window.claude?await claude.use("db"):null, user=window.claude?await claude.use("user"):null;
+    const uid=user?await user.id():null;
+    if(!db||!uid)return localStore(db?"pas d'identifiant":"connexion non disponible");
+    const col=db.collection("data/users/"+uid);
+    const timer=setTimeout(()=>{$("svst").textContent="Mes programmes ne répondent pas encore (réseau ?)."},10000);
+    col.onSnapshot(snap=>{
+      if(!snap.metadata.fromCache)clearTimeout(timer);
+      mes={};for(const d of snap.docs){const v=d.data();if(d.id.startsWith("prog-")&&v&&typeof v.nom==="string")mes[v.nom]={code:String(v.code||""),id:d.id}}
+      const cur=$("ex").value;menu(cur);
+      $("svst").textContent=Object.keys(mes).length?`Mes programmes : ${Object.keys(mes).length}, enregistrés dans mon compte (retrouvés sur tous mes appareils).`:"Aucun programme enregistré pour l'instant. Donnez un nom puis « Enregistrer ».";
+    },e=>{clearTimeout(timer);localStore("base indisponible")});
+    store={save:(n,c)=>col.doc(docId(n)).set({nom:n,code:c,maj:new Date().toISOString()}),del:n=>col.doc(docId(n)).delete()};
+  }catch(e){localStore()}
+})();
+let busy=false;
+$("sv").onclick=async()=>{
+  const n=$("nom").value.trim();
+  if(!n){$("svst").textContent="Donnez d'abord un nom à votre programme.";$("nom").focus();return}
+  if(!store||busy)return;busy=true;$("sv").disabled=true;
+  try{const existe=!!mes[n];await store.save(n,src.value);mes[n]={code:src.value};menu("m:"+esc(n));$("del").disabled=false;$("svst").textContent=(existe?"Mis à jour : ":"Enregistré : ")+n}
+  catch(e){$("svst").textContent="Échec de l'enregistrement : "+(e&&e.code==="quota_exceeded"?"espace plein, supprimez d'anciens programmes":(e&&e.message)||"erreur")}
+  busy=false;$("sv").disabled=false;
+};
+let delArm=false;
+$("del").onclick=async()=>{
+  const n=$("nom").value.trim();if(!n||!mes[n]||!store)return;
+  if(!delArm){delArm=true;$("del").textContent="Confirmer ?";setTimeout(()=>{delArm=false;$("del").textContent="Supprimer"},3000);return}
+  delArm=false;$("del").textContent="Supprimer";
+  try{await store.del(n);delete mes[n];menu();$("del").disabled=true;$("svst").textContent="Supprimé : "+n}catch(e){$("svst").textContent="Échec de la suppression"}
+};
+$("nom").addEventListener("input",()=>{$("del").disabled=!mes[$("nom").value.trim()]});
+menu();
+let saved=null;try{saved=localStorage.getItem("simtp-code")}catch(e){}
+src.value=saved||PRESETS[0].code;lines();
+function goLine(n){const L=src.value.split("\n");let a=0;for(let i=0;i<n-1&&i<L.length;i++)a+=L[i].length+1;src.focus();src.setSelectionRange(a,a+(L[n-1]||"").length);const lh=20;src.scrollTop=Math.max(0,(n-6)*lh)}
+const msgBox=$("msgs");
+function msg(type,text,line){const d=document.createElement("div");d.className="m "+type;d.textContent=text;if(line){const b=document.createElement("button");b.textContent="aller à la ligne "+line;b.onclick=()=>goLine(line);d.appendChild(b)}msgBox.appendChild(d)}
+// --- simulation
+let M=null,running=false,last=0,logN=0,comp=null;
+function opts(){if(!M)return;M.preempt=$("opPre").checked;M.slice=$("opSli").checked;M.bounce=$("opReb").checked}
+["opPre","opSli","opReb"].forEach(id=>$(id).onchange=opts);
+function start(){
+  msgBox.innerHTML="";logN=0;
+  try{comp=compileC(src.value)}catch(e){if(e instanceof CErr){msg("err","Erreur de compilation : "+e.message,e.line)}else msg("err","Erreur : "+e.message);stop();M=null;$("reset").disabled=true;return}
+  M=createMachine();opts();
+  try{M.load(comp)}catch(e){msg("err","Le code n'a pas pu être traduit : "+e.message);M=null;return}
+  msg("ok","Compilé. Simulation en cours.");
+  running=true;last=performance.now();tUI=0;$("pause").disabled=false;$("pause").textContent="Pause";$("reset").disabled=false;
+}
+function stop(){running=false;$("pause").textContent="Reprendre"}
+$("go").onclick=start;
+$("reset").onclick=()=>{if(comp){src.value=src.value;start()}};
+$("pause").onclick=()=>{if(!M)return;if(running)stop();else{running=true;last=performance.now();$("pause").textContent="Pause"}};
+const col=v=>{if(v<=0.004)return"#2a0c0a";const a=Math.min(1,Math.sqrt(Math.min(1,v*3)));return`rgb(${Math.round(42+213*a)},${Math.round(12+40*a)},${Math.round(10+26*a)})`};
+function render(f){
+  for(let d=0;d<3;d++)for(let s=0;s<8;s++){const v=f[d*8+s],e=$(`s${d}_${s}`);e.setAttribute("fill",col(v));e.style.filter=v*3>0.5?"drop-shadow(0 0 4px #ff3b2f)":"none"}
+  for(let b=0;b<8;b++){const v=f[24+b],e=$("l"+b);const a=Math.min(1,Math.sqrt(Math.min(1,v*3)));e.style.background=v>0.004?`rgb(${Math.round(70+185*a)},${Math.round(20+40*a)},20)`:"#3a0f0c";e.style.boxShadow=a>0.5?"0 0 10px #ff4b2f":"none"}
+}
+let tUI=0;
+function ui(){
+  const K=M.K,S=M.S;$("tps").textContent=(K.c/16e6).toFixed(3).replace(".",",")+" s";$("tck").textContent=S.tick;
+  const tot=S.tasks.reduce((a,t)=>a+t.run,0)+S.idleC||1;
+  const rows=S.tasks.map(t=>{const st=t===S.cur?"exécution":t.state;return`<tr class="${st==="exécution"?"run":""}"><td>${esc(t.name)}</td><td>${t.prio}</td><td><span class="st ${st}">${st}</span></td><td class="n">${(100*t.run/tot).toFixed(1)} %</td></tr>`});
+  if(S.started)rows.push(`<tr class="${S.cur?"":"run"}"><td>IDLE (inactive)</td><td>0</td><td><span class="st ${S.cur?"prête":"exécution"}">${S.cur?"prête":"exécution"}</span></td><td class="n">${(100*S.idleC/tot).toFixed(1)} %</td></tr>`);
+  $("tasks").innerHTML=rows.length?rows.join(""):`<tr><td colspan="4" class="note">${S.main?"main() s'exécute (pas encore d'ordonnanceur)":"Aucune tâche"}</td></tr>`;
+  while(logN<M.log.length){const l=M.log[logN++];const m=/ligne (\d+)/.exec(l.msg);msg(l.type==="err"?"err":"warn",(l.type==="err"?"Erreur à l'exécution : ":"Attention : ")+l.msg+` (à t = ${(l.t/16e6).toFixed(3).replace(".",",")} s)`,m?+m[1]:(M.err&&M.err.line))}
+}
+// une seule boucle, toujours active : elle avance la simulation quand « running » est vrai
+let enCours=false;
+function step(){
+  if(!running||!M||enCours)return;
+  enCours=true;
+  try{
+  const ts=performance.now();
+  const dt=Math.min(100,Math.max(0,ts-last));last=ts;
+  const target=M.K.c+dt*(+$("vit").value)*16000;
+  const ok=M.run(target,14);
+  $("slow").textContent=ok?"":"calcul plus lent que le temps réel";
+  render(M.frame());
+  if(ts-tUI>120){tUI=ts;ui()}
+  if(M.err||M.halted){ui();stop();$("pause").disabled=true}
+  }finally{enCours=false}
+}
+(function anim(){step();requestAnimationFrame(anim)})();   // fluide quand le navigateur anime
+setInterval(step,20);                                       // et garanti même s'il ne le fait pas
+// --- boutons et clavier
+function hold(el,down,up){el.addEventListener("pointerdown",e=>{e.preventDefault();el.setPointerCapture(e.pointerId);el.classList.add("on");down()});
+  const rel=()=>{if(el.classList.contains("on")){el.classList.remove("on");up()}};el.addEventListener("pointerup",rel);el.addEventListener("pointercancel",rel);el.addEventListener("lostpointercapture",rel);
+  el.addEventListener("keydown",e=>{if((e.key===" "||e.key==="Enter")&&!e.repeat){e.preventDefault();el.classList.add("on");down()}});el.addEventListener("keyup",e=>{if(e.key===" "||e.key==="Enter"){el.classList.remove("on");up()}})}
+[0,1].forEach(b=>hold($("b"+b),()=>M&&M.press(b,true),()=>M&&M.press(b,false)));
+document.querySelectorAll(".k").forEach(el=>hold(el,()=>M&&M.keys.add(el.dataset.k),()=>M&&M.keys.delete(el.dataset.k)));
+render(new Array(32).fill(0));
+}
+</script></body></html>
