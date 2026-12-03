@@ -575,7 +575,7 @@ function createMachine(opts) {
       if (S.tickPend && Ieff()) { S.tickPend = false; doTick(); continue; }
       if (Ieff()) { const b = pendingInt(); if (b >= 0) { runISR(b); continue; } }
       let ctx = S.started ? S.cur : S.main;
-      if (S.started && !ctx) { ctx = S.cur = pick(); if (ctx) K.c += 40; }
+      if (S.started && !ctx) { ctx = S.cur = pick(); if (ctx) { K.c += ctx !== S.dernier ? 700 : 40; S.dernier = ctx; } }  // changement de contexte : sauvegarde + restauration des registres (~45 µs)
       const lim = Math.min(target, S.started ? S.nextTick : Infinity, M.events.length ? M.events[0].c : Infinity);
       if (!ctx) { if (!S.started) { M.halted = true; M.log.push({ type: "warn", msg: "main() est terminée : le programme s'arrête (il manque une boucle while(1) ?)", t: K.c }); break; } S.idleC += Math.max(0, lim - K.c); K.c = Math.max(K.c, lim); continue; }
       K.lim = lim;
