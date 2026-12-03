@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulateur carte TP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: banc d'essai d'électronique, précis et calme
+   IDEA: la carte TP posée sur le banc, le code à côté, l'oscilloscope des tâches dessous
+   PICTURE: la carte elle-même (3 afficheurs rouges, LEDs, INT1/INT0, clavier 4x4), vivante
+   COLOUR and TYPE: panneau acier, carte noire, rouge LED ; Inter Tight + Inter + JetBrains Mono
+   LAYOUT: carte et commandes à gauche, éditeur à droite ; empilé sous 980px */
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--ink:light-dark(#111417,#eef1f3);--mute:light-dark(#46505a,#9aa4ad);
+--panel:light-dark(#eef1f3,#20252a);--line:light-dark(#b6bec6,#343b42);--red:#e8251a;--yel:#f2c94c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1320px;margin:0 auto;padding:clamp(16px,3vw,36px) max(3vw,16px)}
+h1{font:700 clamp(26px,3.6vw,40px)/1.05 "Inter Tight",sans-serif;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 18px;font-size:15px;max-width:80ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:22px;align-items:start}
+@media(max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}
+.board{background:linear-gradient(180deg,#1b2024,#0c0f11);border-radius:18px;padding:clamp(14px,2.4vw,26px);box-shadow:0 18px 40px -18px #000a,inset 0 1px 0 #ffffff14;color:#cfd6dc}
+.affs{display:flex;gap:clamp(8px,2vw,20px);justify-content:center}
+.aff{display:flex;flex-direction:column;align-items:center;gap:6px}
+.aff svg{width:clamp(70px,11vw,118px);height:auto;background:#060708;border-radius:10px;padding:7px;box-shadow:inset 0 0 0 1px #ffffff12}
+.lab{font:500 12px/1 Inter;color:#8b959e}
+.leds{display:flex;gap:clamp(6px,1.3vw,13px);justify-content:center;margin-top:18px;flex-wrap:wrap}
+.led{display:flex;flex-direction:column;align-items:center;gap:5px}
+.led i{display:block;width:17px;height:17px;border-radius:50%;background:#3a0f0c}
+.low{display:flex;gap:22px;justify-content:center;align-items:center;margin-top:20px;flex-wrap:wrap}
+.bts{display:flex;flex-direction:column;gap:12px}
+.bt{display:flex;align-items:center;gap:10px;background:none;border:0;color:#aab3bb;font:600 14px Inter;cursor:pointer;min-height:44px;padding:0 6px;touch-action:none;user-select:none}
+.bt b{width:38px;height:38px;border-radius:50%;background:#2b3238;box-shadow:0 4px 0 #000,inset 0 1px 0 #ffffff22;transition:transform .05s}
+.bt.on b{background:var(--yel);transform:translateY(3px);box-shadow:0 1px 0 #000}.bt.on{color:var(--yel)}
+.kp{display:grid;grid-template-columns:repeat(4,44px);gap:7px}
+.k{height:44px;border-radius:9px;border:0;background:#2b3238;color:#e9edf0;font:600 16px Inter;box-shadow:0 3px 0 #000;cursor:pointer;touch-action:none;user-select:none}
+.k.on{background:var(--yel);color:#111;transform:translateY(2px);box-shadow:0 1px 0 #000}
+.bt:focus-visible,.k:focus-visible{outline:3px solid #2f80ed;outline-offset:2px}
+.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:16px 0 8px}
+button.c,select{font:600 15px Inter;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.main{background:var(--red);color:#fff;border-color:var(--red)}
+button.c:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid #2f80ed;outline-offset:2px}
+.opts{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin:4px 0 10px}
+.opts label{display:flex;align-items:center;gap:7px;min-height:32px;cursor:pointer}
+.opts input{width:18px;height:18px;accent-color:var(--red)}
+.stat{display:flex;gap:18px;flex-wrap:wrap;font:600 14px Inter;margin:6px 0}
+.stat span{white-space:nowrap}.stat b{font:600 16px "JetBrains Mono",monospace}
+.slow{color:var(--red)}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.run td{background:#e8251a18;font-weight:600}
+.st{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;background:#8a939a33}
+.st.exécution{background:var(--red);color:#fff}.st.prête{background:#2f80ed33}.st.bloquée{background:#8a939a33}.st.suspendue{background:#f2c94c55}
+h2{font:600 20px/1.2 "Inter Tight",sans-serif;margin:18px 0 8px}
+/* éditeur aux couleurs de Code::Blocks (thème par défaut, fond blanc dans les deux thèmes) */
+.ed{position:relative;display:flex;border:1px solid #a9b1b8;border-radius:6px;background:#fff;height:min(70vh,640px);overflow:hidden;color-scheme:light}
+.gut{flex:none;width:46px;padding:8px 6px 8px 0;text-align:right;color:#7a7a7a;background:#e8e8e8;font:14px/20px Consolas,"Courier New",monospace;overflow:hidden;white-space:pre;user-select:none;border-right:1px solid #d0d0d0}
+.code{position:relative;flex:1;overflow:hidden}
+.code pre,.code textarea{position:absolute;inset:0;margin:0;border:0;padding:8px 10px;font:14px/20px Consolas,"Courier New",monospace;white-space:pre;tab-size:4;letter-spacing:0;overflow:auto}
+.code pre{pointer-events:none;color:#000;overflow:hidden;background:#fff}
+.code textarea{resize:none;background:transparent;color:transparent;caret-color:#000;z-index:1}
+.code textarea::selection{background:#3399ff55;color:transparent}
+.ac{position:absolute;z-index:5;min-width:260px;max-width:min(440px,90%);background:#fff;color:#000;border:1px solid #9aa3ab;border-radius:4px;box-shadow:0 6px 18px #0003;font:13px/1.35 Consolas,"Courier New",monospace;overflow:hidden}
+.ac ul{list-style:none;margin:0;padding:2px 0;max-height:176px;overflow:auto}
+.ac li{display:flex;justify-content:space-between;gap:14px;padding:3px 8px;cursor:pointer;white-space:nowrap}
+.ac li span{color:#7a7a7a;font:12px Inter,sans-serif}.ac li.sel{background:#3399ff;color:#fff}.ac li.sel span{color:#e8f1ff}
+.ac .sig{border-top:1px solid #d6dade;background:#f6f7f8;padding:5px 8px;white-space:normal;color:#00007f}.ac .sig i{display:block;font:12px Inter,sans-serif;color:#46505a;font-style:normal;margin-top:2px}
+.bm{background:#bcdcff;outline:1px solid #6aa8ef}.bx{background:#ffc8c8;outline:1px solid #e8251a}
+.oc{background:#fff59d;box-shadow:0 0 0 1px #e0c400}
+.ig{box-shadow:inset 1px 0 0 #c8c8c8}
+.kw{color:#00007f;font-weight:700}.cm{color:#a0a0a0}.nb{color:#f000f0}.sg{color:#0000ff}.ch{color:#e00000}.pp{color:#00a000}.op{color:#ff0000}
+.msgs{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.m{border-radius:9px;padding:9px 12px;font-size:14px;border:1px solid var(--line);background:var(--panel)}
+.m.err{border-color:var(--red);background:#e8251a14}.m.warn{border-color:#d4a514;background:#f2c94c1f}.m.ok{border-color:#2e7d32;background:#2e7d3214}
+.m button{margin-inline-start:8px;font:600 13px Inter;border:0;background:none;color:inherit;text-decoration:underline;cursor:pointer;padding:0}
+.note{font-size:13px;color:var(--mute)}
+.save{margin:0 0 4px}.save input{flex:1 1 200px;min-height:44px;font:16px Inter;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+#svst{margin:0 0 10px}
+details{margin-top:12px;font-size:14px}summary{cursor:pointer;font-weight:600}
+@media(prefers-reduced-motion:reduce){.bt b,.k{transition:none}}
+</style></head><body>
+<div class="wrap">
+<h1>Simulateur de la carte TP</h1>
+<p class="sub">Écrivez ou collez votre programme C dans l’éditeur, puis « Compiler et lancer ». Les boutons INT0/INT1 et le clavier se cliquent (maintenir = appui). ATmega2560 à 16 MHz, FreeRTOS, 1 tick = 2 ms.</p>
+<div class="grid">
+<section>
+  <div class="board" aria-label="Carte TP simulée">
+    <div class="affs" id="affs"></div>
+    <div class="leds" id="leds"></div>
+    <div class="low">
+      <div class="bts"><button class="bt" id="b1" aria-label="Bouton INT1"><b></b>INT1 (PD1)</button><button class="bt" id="b0" aria-label="Bouton INT0"><b></b>INT0 (PD0)</button></div>
+      <div class="kp" id="kp" aria-label="Clavier 4 par 4"></div>
+    </div>
+  </div>
+  <div class="ctl">
+    <button class="c main" id="go">Compiler et lancer</button>
+    <button class="c" id="pause" disabled>Pause</button>
+    <button class="c" id="reset" disabled>Recommencer</button>
+    <label class="note" for="vit">Vitesse</label>
+    <select id="vit"><option value="1">temps réel</option><option value="0.5">÷ 2</option><option value="0.1">÷ 10</option><option value="0.02">÷ 50</option><option value="0.004">÷ 250</option></select>
+  </div>
+  <div class="opts">
+    <label><input type="checkbox" id="opPre" checked> configUSE_PREEMPTION</label>
+    <label><input type="checkbox" id="opSli" checked> configUSE_TIME_SLICING</label>
+    <label><input type="checkbox" id="opReb"> Rebonds des boutons</label>
+  </div>
+  <div class="stat"><span>Temps : <b id="tps">0,000 s</b></span><span>Ticks : <b id="tck">0</b></span><span id="slow" class="slow"></span></div>
+  <table><thead><tr><th>Tâche</th><th>Priorité</th><th>État</th><th class="n">Processeur</th></tr></thead><tbody id="tasks"><tr><td colspan="4" class="note">Aucune tâche (lancez un programme)</td></tr></tbody></table>
+  <details><summary>Ce qui est simulé, et les limites</summary>
+  <p class="note">Le code C est traduit dans la page puis exécuté avec un modèle de la carte : ports A, C, D (DDRx, PORTx, PINx), afficheurs (PORTC 0x80, 0x40, 0x20), LEDs (0x10), clavier (colonnes PC7-PC4, lignes PC3-PC0), INT0/INT1 (EICRA, EIMSK, EIFR, sei), et FreeRTOS : xTaskCreate, vTaskDelay, vTaskDelayUntil, priorités, préemption, time slicing, vTaskSuspend/Resume(FromISR), sections critiques, timers logiciels, _delay_ms.
+  Les durées d'exécution sont approchées (quelques cycles par instruction), le type int fait 16 bits, TickType_t 32 bits. Non simulés : pointeurs (sauf &variable), struct, CAN, liaison série. Un bouton appuyé met sa broche à 0 (front descendant). Ce n'est pas le vrai compilateur : un programme qui marche ici doit encore être vérifié sur la carte.</p></details>
+</section>
+<section>
+  <div class="ctl" style="margin-top:0">
+    <label class="note" for="ex">Ouvrir</label>
+    <select id="ex"></select>
+  </div>
+  <div class="ctl save">
+    <input id="nom" type="text" placeholder="Nom de mon programme" aria-label="Nom de mon programme" maxlength="60">
+    <button class="c" id="sv">Enregistrer</button>
+    <button class="c" id="del" disabled>Supprimer</button>
+  </div>
+  <p class="note" id="svst" aria-live="polite">Mes programmes : chargement…</p>
+  <div class="ed"><div class="gut" id="gut">1</div><div class="code"><pre id="hl" aria-hidden="true"></pre><div class="ac" id="ac" hidden><ul id="acl" role="listbox"></ul><div class="sig" id="acs"></div></div><textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Code C"></textarea></div></div>
+  <div class="msgs" id="msgs"></div>
+</section>
+</div>
+</div>
+<script>/*ENGINE*/</script>
+<script>
+{
+const PRESETS=/*PRESETS*/null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const SEG={1:"M14 6h32l-4 6H18z",2:"M47 7l3 3-2 30-5 3-1-30z",3:"M48 48l-2 30-3 3-5-6 2-23z",4:"M12 82l4-6h22l6 6z",5:"M11 47l5 4-2 23-4 6-2-3z",6:"M12 9l5 4-2 27-4 4-3-3z",0:"M15 45l4-4h24l4 4-4 4H19z"};
+const noms=["Gauche 0x80","Centre 0x40","Droite 0x20"];
+$("affs").innerHTML=noms.map((n,d)=>`<div class="aff"><svg viewBox="0 0 64 90" aria-label="Afficheur ${n}">${[0,1,2,3,4,5,6].map(s=>`<path id="s${d}_${s}" d="${SEG[s]}" fill="#2a0c0a"/>`).join("")}<circle id="s${d}_7" cx="56" cy="82" r="3.4" fill="#2a0c0a"/></svg><span class="lab">${n}</span></div>`).join("");
+$("leds").innerHTML=[7,6,5,4,3,2,1,0].map(b=>`<span class="led"><i id="l${b}"></i><span class="lab">PA${b}</span></span>`).join("");
+const KEYS=["1","2","3","A","4","5","6","B","7","8","9","C","*","0","#","D"];
+$("kp").innerHTML=KEYS.map(k=>`<button class="k" data-k="${k}" aria-label="Touche ${k}">${k}</button>`).join("");
+// --- éditeur
+const src=$("src"),gut=$("gut");
+const hl=$("hl");
+const KW=new Set("auto break case char const continue default do double else enum extern float for goto if inline int long register return short signed sizeof static struct switch typedef union unsigned void volatile while asm __asm__".split(" "));
+const escH=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const RX=/(\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*)|(^[ \t]*#[^\n]*)|("(?:\\.|[^"\\\n])*"?)|('(?:\\.|[^'\\\n])*'?)|(\b0[xX][0-9a-fA-F]+\b|\b0[bB][01]+\b|\b\d+(?:\.\d+)?[uUlLfF]*\b)|([A-Za-z_]\w*)|([-+*/%=<>!&|^~?:;,.()\[\]{}])/gm;
+// paires de parenthèses / accolades / crochets (hors commentaires et chaînes)
+function paires(t){
+  const pair=new Map(),bad=new Set(),st=[];const O="([{",C=")]}";
+  for(let i=0;i<t.length;i++){
+    const c=t[i];
+    if(c==="/"&&t[i+1]==="/"){while(i<t.length&&t[i]!=="\n")i++;continue}
+    if(c==="/"&&t[i+1]==="*"){i+=2;while(i<t.length&&!(t[i]==="*"&&t[i+1]==="/"))i++;i++;continue}
+    if(c==='"'||c==="'"){const q=c;i++;while(i<t.length&&t[i]!==q&&t[i]!=="\n"){if(t[i]==="\\")i++;i++}continue}
+    if(c==="#"&&(i===0||t[i-1]==="\n"||/^[ \t]*$/.test(t.slice(t.lastIndexOf("\n",i-1)+1,i)))){while(i<t.length&&t[i]!=="\n")i++;continue}
+    if(O.includes(c))st.push(i);
+    else if(C.includes(c)){const j=st.pop();if(j===undefined||O.indexOf(t[j])!==C.indexOf(c)){bad.add(i);if(j!==undefined)bad.add(j)}else{pair.set(i,j);pair.set(j,i)}}
+  }
+  st.forEach(j=>bad.add(j));return {pair,bad};
+}
+let marque=new Map();   // position -> classe en plus
+let occ=null;           // mot sélectionné : toutes ses apparitions sont surlignées
+function calcMarques(){
+  marque=new Map();const t=src.value,a=src.selectionStart;
+  occ=null;
+  if(src.selectionStart!==src.selectionEnd){
+    const w=t.slice(src.selectionStart,src.selectionEnd);
+    const okBord=(src.selectionStart===0||!/\w/.test(t[src.selectionStart-1]))&&!/\w/.test(t[src.selectionEnd]||" ");
+    if(/^[A-Za-z_]\w*$/.test(w)&&okBord)occ=w;
+    return;
+  }
+  const P=paires(t);
+  for(const i of [a-1,a]){if(i<0||i>=t.length||!"()[]{}".includes(t[i]))continue;
+    if(P.pair.has(i)){marque.set(i,"bm");marque.set(P.pair.get(i),"bm")}else if(P.bad.has(i))marque.set(i,"bx");break}
+}
+function colorer(t){
+  const h=t.replace(RX,(m,cm,pp,sg,ch,nb,id,op,off)=>cm?`<span class="cm">${escH(cm)}</span>`:pp?`<span class="pp">${escH(pp)}</span>`:sg?`<span class="sg">${escH(sg)}</span>`:ch?`<span class="ch">${escH(ch)}</span>`:nb?`<span class="nb">${nb}</span>`:id?(KW.has(id)?`<span class="kw${id===occ?" oc":""}">${id}</span>`:id===occ?`<span class="oc">${id}</span>`:id):`<span class="op${marque.has(off)?" "+marque.get(off):""}">${escH(op)}</span>`);
+  return h.split("\n").map(l=>l.replace(/^((?: {4})+)/,g=>g.match(/ {4}/g).map(()=>'<span class="ig">    </span>').join(""))).join("\n");   // guides d'indentation
+}
+function rendu(){calcMarques();hl.innerHTML=colorer(src.value)+"\n ";sync()}
+function lines(){const n=src.value.split("\n").length;gut.textContent=Array.from({length:n},(_,i)=>i+1).join("\n");rendu()}
+let rq=0;document.addEventListener("selectionchange",()=>{if(document.activeElement!==src||rq)return;rq=requestAnimationFrame(()=>{rq=0;rendu()})});
+function sync(){hl.scrollTop=src.scrollTop;hl.scrollLeft=src.scrollLeft;gut.scrollTop=src.scrollTop}
+src.addEventListener("input",()=>{lines();try{localStorage.setItem("simtp-code",src.value)}catch(e){}});
+src.addEventListener("scroll",sync);
+// --- complétion automatique : propose les noms pendant la frappe
+const AC_API=[
+ ["xTaskCreate","fonction","xTaskCreate(fonction, \"nom\", 128, NULL, priorité, NULL)","Crée une tâche (dernier paramètre : &handle pour pouvoir la désigner)",1],
+ ["vTaskStartScheduler","fonction","vTaskStartScheduler()","Lance l'ordonnanceur : ne revient jamais",1],
+ ["vTaskDelay","fonction","vTaskDelay(ticks)","Dort n ticks à partir de maintenant (1 tick = 2 ms)",1],
+ ["vTaskDelayUntil","fonction","vTaskDelayUntil(&reveil, ticks)","Rendez-vous à date fixe : tâches périodiques",1],
+ ["xTaskGetTickCount","fonction","xTaskGetTickCount()","Heure actuelle, en ticks depuis le démarrage",1],
+ ["xTaskGetTickCountFromISR","fonction","xTaskGetTickCountFromISR()","Heure actuelle, depuis une ISR",1],
+ ["vTaskSuspend","fonction","vTaskSuspend(NULL)","Suspend une tâche (NULL : elle-même) — interdit dans une ISR",1],
+ ["vTaskResume","fonction","vTaskResume(handle)","Réveille une tâche suspendue (depuis une tâche)",1],
+ ["xTaskResumeFromISR","fonction","xTaskResumeFromISR(handle)","Réveille une tâche suspendue, depuis une ISR",1],
+ ["taskYIELD","fonction","taskYIELD()","Rend la main aux autres tâches de même priorité",1],
+ ["taskENTER_CRITICAL","fonction","taskENTER_CRITICAL()","Début de section critique : plus d'interruption",1],
+ ["taskEXIT_CRITICAL","fonction","taskEXIT_CRITICAL()","Fin de section critique",1],
+ ["xTimerCreate","fonction","xTimerCreate(\"nom\", ticks, pdFALSE, NULL, fonctionFin)","Crée un timer logiciel (pdFALSE : une seule fois)",1],
+ ["xTimerStart","fonction","xTimerStart(timer, 0)","Lance (ou relance) un timer",1],
+ ["xTimerStartFromISR","fonction","xTimerStartFromISR(timer, NULL)","Lance un timer depuis une ISR",1],
+ ["xTimerStop","fonction","xTimerStop(timer, 0)","Arrête un timer",1],
+ ["sei","fonction","sei()","Autorise les interruptions (interrupteur général)",1],
+ ["cli","fonction","cli()","Interdit les interruptions",1],
+ ["_delay_ms","fonction","_delay_ms(ms)","Attente active (sans FreeRTOS ; à éviter dans une tâche)",1],
+ ["_delay_us","fonction","_delay_us(us)","Attente active en microsecondes",1],
+ ["pdMS_TO_TICKS","fonction","pdMS_TO_TICKS(ms)","Convertit des ms en ticks",1],
+ ["ISR","interruption","ISR(INT0_vect) { ... }","Procédure d'interruption (en dehors de toute fonction)",1],
+ ["INT0_vect","vecteur","INT0_vect","Interruption du bouton INT0 (PD0)"],["INT1_vect","vecteur","INT1_vect","Interruption du bouton INT1 (PD1)"],
+ ["EICRA","registre","EICRA","Choix du front : 2 bits par INT (10 = descendant)"],["EIMSK","registre","EIMSK","Active chaque interruption (bit 0 : INT0, bit 1 : INT1)"],
+ ["EIFR","registre","EIFR","Drapeaux en attente (écrire 1 pour effacer)"],
+ ["TickType_t","type","TickType_t","Type des dates et durées en ticks"],["TaskHandle_t","type","TaskHandle_t","Désigne une tâche (rempli par xTaskCreate)"],
+ ["TimerHandle_t","type","TimerHandle_t","Désigne un timer (rempli par xTimerCreate)"],
+ ["pdTRUE","constante","pdTRUE","vrai (1)"],["pdFALSE","constante","pdFALSE","faux (0)"],["NULL","constante","NULL","rien (0)"],
+ ["portTICK_PERIOD_MS","constante","portTICK_PERIOD_MS","durée d'un tick en ms (2)"],
+];
+for(const L of "ABCD"){AC_API.push(["PORT"+L,"registre","PORT"+L,"Écrire sur le port "+L+" (ou activer les tirages en entrée)"],["DDR"+L,"registre","DDR"+L,"Direction du port "+L+" : 1 sortie, 0 entrée"],["PIN"+L,"registre","PIN"+L,"Lire le niveau des broches du port "+L])}
+for(let b=0;b<8;b++)AC_API.push(["PD"+b,"constante","PD"+b,"numéro de la broche "+b+" du port D"]);
+["INT0","INT1","INTF0","INTF1"].forEach(n=>AC_API.push([n,"constante",n,"numéro de bit ("+n.slice(-1)+")"]));
+"volatile unsigned char int long void const while return switch case break default continue else static".split(" ").forEach(k=>AC_API.push([k,"mot-clé",k,""]));
+const ac=$("ac"),acl=$("acl"),acs=$("acs");let acItems=[],acSel=0,acStart=0;
+const TYPES_RE="(?:volatile\\s+|const\\s+|static\\s+)*(?:unsigned\\s+char|unsigned\\s+int|unsigned\\s+long|signed\\s+char|char|int|long|void|uint8_t|uint16_t|uint32_t|int8_t|int16_t|TickType_t|TaskHandle_t|TimerHandle_t|BaseType_t)";
+function motsDuCode(){
+  const v=src.value.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,""),out=new Map();
+  for(const m of v.matchAll(new RegExp("\\b"+TYPES_RE+"\\s+\\**\\s*([A-Za-z_]\\w*)\\s*\\(","g")))out.set(m[1],["fonction",m[1]+"()","fonction de votre programme",1]);
+  for(const m of v.matchAll(new RegExp("\\b"+TYPES_RE+"\\s+([A-Za-z_]\\w*(?:\\s*\\[[^\\]]*\\])?(?:\\s*=[^,;(]*)?(?:\\s*,\\s*[A-Za-z_]\\w*(?:\\s*\\[[^\\]]*\\])?(?:\\s*=[^,;(]*)?)*)\\s*;","g")))
+    for(const part of m[1].split(",")){const n=(/^\s*([A-Za-z_]\w*)/.exec(part)||[])[1];if(n&&!out.has(n))out.set(n,["variable",n,"variable de votre programme"])}
+  for(const m of v.matchAll(/#define\s+([A-Za-z_]\w*)/g))out.set(m[1],["constante",m[1],"#define de votre programme"]);
+  return out;
+}
+function acClose(){ac.hidden=true;acItems=[]}
+function acOpen(force){
+  const a=src.selectionStart;if(a!==src.selectionEnd)return acClose();
+  const v=src.value,deb=v.lastIndexOf("\n",a-1)+1,avant=v.slice(deb,a);
+  if(/\/\//.test(avant)||((avant.match(/"/g)||[]).length%2))return acClose();
+  const m=/[A-Za-z_]\w*$/.exec(avant);const mot=m?m[0]:"";
+  if(!force&&mot.length<2)return acClose();
+  acStart=a-mot.length;const low=mot.toLowerCase();
+  const all=new Map();for(const [n,k,sg,d,f] of AC_API)all.set(n,[k,sg,d,f]);
+  for(const [n,x] of motsDuCode())all.set(n,x);
+  let L=[...all].filter(([n])=>n!==mot&&n.toLowerCase().startsWith(low));
+  if(L.length<8&&low.length>=2)L=L.concat([...all].filter(([n])=>n!==mot&&!n.toLowerCase().startsWith(low)&&n.toLowerCase().includes(low)));
+  const rang=k=>({variable:0,fonction:1,registre:2,constante:3,type:4,"mot-clé":5})[k]??6;
+  L.sort((x,y)=>(x[1][2]==="fonction de votre programme"||x[1][2]==="variable de votre programme"?0:1)-(y[1][2]==="fonction de votre programme"||y[1][2]==="variable de votre programme"?0:1)||rang(x[1][0])-rang(y[1][0])||x[0].length-y[0].length||x[0].localeCompare(y[0]));
+  acItems=L.slice(0,40);if(!acItems.length)return acClose();
+  acSel=0;acDraw();
+  // position sous le curseur
+  const ligneN=v.slice(0,a).split("\n").length-1,col=a-deb;
+  const cv=acDraw.cv||(acDraw.cv=document.createElement("canvas").getContext("2d"));cv.font=getComputedStyle(src).font;const cw=cv.measureText("MMMMMMMMMM").width/10;
+  const box=src.parentElement.getBoundingClientRect();
+  let x=10+(col-mot.length)*cw-src.scrollLeft,y=8+(ligneN+1)*20-src.scrollTop+2;
+  ac.hidden=false;
+  x=Math.max(4,Math.min(x,box.width-ac.offsetWidth-4));
+  if(y+ac.offsetHeight>box.height-4)y=Math.max(4,y-20-ac.offsetHeight-4);
+  ac.style.left=x+"px";ac.style.top=y+"px";
+}
+function acDraw(){
+  acl.innerHTML=acItems.map(([n,x],i)=>`<li role="option" data-i="${i}" class="${i===acSel?"sel":""}">${esc(n)}<span>${esc(x[0])}</span></li>`).join("");
+  const it=acItems[acSel];acs.innerHTML=it?`${esc(it[1][1])}${it[1][2]?`<i>${esc(it[1][2])}</i>`:""}`:"";
+  const li=acl.children[acSel];if(li)li.scrollIntoView({block:"nearest"});
+}
+function acAccept(){
+  const it=acItems[acSel];if(!it)return acClose();
+  const [n,x]=it;const a=src.selectionStart;
+  src.setSelectionRange(acStart,a);
+  if(x[3]&&n!=="ISR"&&src.value[a]!=="(")ins(n+"()",1);       // fonction : parenthèses, curseur dedans
+  else if(n==="ISR"&&src.value[a]!=="(")ins("ISR(INT0_vect)",0);
+  else ins(n,0);
+  acClose();
+}
+acl.addEventListener("mousedown",e=>{const li=e.target.closest("li");if(li){e.preventDefault();acSel=+li.dataset.i;acAccept()}});
+src.addEventListener("keydown",e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key===" "){e.preventDefault();acOpen(true);return}
+  if(ac.hidden)return;
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();e.stopImmediatePropagation();acSel=(acSel+(e.key==="ArrowDown"?1:-1)+acItems.length)%acItems.length;acDraw();return}
+  if(e.key==="Enter"||e.key==="Tab"){e.preventDefault();e.stopImmediatePropagation();acAccept();return}
+  if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();acClose();return}
+},true);
+src.addEventListener("input",e=>{if(e.inputType&&(e.inputType.startsWith("insertText")||e.inputType==="deleteContentBackward"))acOpen(false);else acClose()});
+src.addEventListener("blur",()=>setTimeout(acClose,150));
+src.addEventListener("scroll",acClose);
+src.addEventListener("click",acClose);
+// --- saisie assistée, comme Code::Blocks : indentation automatique et accolades
+function ins(t,back){ // insère t à la place de la sélection (annulable avec Ctrl+Z), recule le curseur de back
+  src.focus();
+  if(!document.execCommand||!document.execCommand("insertText",false,t)){src.setRangeText(t,src.selectionStart,src.selectionEnd,"end");src.dispatchEvent(new Event("input"))}
+  if(back){const c=src.selectionStart-back;src.setSelectionRange(c,c)}
+}
+src.addEventListener("keydown",e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
+  const v=src.value,a=src.selectionStart,b=src.selectionEnd;
+  const deb=v.lastIndexOf("\n",a-1)+1, ligne=v.slice(deb,a), ind=(/^[ \t]*/.exec(ligne)||[""])[0];
+  const apres=v.slice(b,v.indexOf("\n",b)<0?v.length:v.indexOf("\n",b));
+  if(e.key==="Tab"){e.preventDefault();ins("    ");return}
+  if(e.key==="Enter"){
+    e.preventDefault();
+    const t=ligne.trimEnd();
+    if(t.endsWith("{")&&apres.trimStart().startsWith("}")){ins("\n"+ind+"    \n"+ind,("\n"+ind).length);return}  // {|}  ->  bloc ouvert
+    if(t.endsWith("{"))return ins("\n"+ind+"    ");
+    if(/^\s*(if|while|for|else if)\b.*\)\s*$/.test(t)||/^\s*(else|do)\s*$/.test(t))return ins("\n"+ind+"    ");  // if (...) sans accolade
+    const avant=v.slice(v.lastIndexOf("\n",deb-2)+1,Math.max(0,deb-1)).trimEnd();     // ligne du dessus
+    if(t.endsWith(";")&&(/^\s*(if|while|for|else if)\b.*\)$/.test(avant)||/^\s*(else|do)$/.test(avant)))return ins("\n"+ind.slice(0,Math.max(0,ind.length-4)));  // fin de l'instruction unique
+    return ins("\n"+ind);
+  }
+  if(e.key==="{"&&a===b&&apres.trim()===""){e.preventDefault();ins("{}",1);return}
+  if(e.key==="("&&a===b&&/^\s*($|[)};,])/.test(apres)){e.preventDefault();ins("()",1);return}
+  if(e.key==="["&&a===b&&/^\s*($|[)\]};,])/.test(apres)){e.preventDefault();ins("[]",1);return}
+  if((e.key===")"&&v[a]===")"||e.key==="]"&&v[a]==="]"||e.key==="}"&&v[a]==="}")&&a===b){e.preventDefault();src.setSelectionRange(a+1,a+1);return}
+  if(e.key==="}"&&a===b&&/^[ \t]+$/.test(ligne)){e.preventDefault();src.setSelectionRange(deb+Math.max(0,ind.length-4),a);ins("}");return} // désindente
+  if(e.key==="Backspace"&&a===b&&a>0&&((v[a-1]==="("&&v[a]===")")||(v[a-1]==="{"&&v[a]==="}")||(v[a-1]==="["&&v[a]==="]"))){e.preventDefault();src.setSelectionRange(a-1,a+1);ins("");return}
+});
+// --- mes programmes : base de données de la page (par personne), sinon ce navigateur
+let mes={};            // nom -> {code, id}
+let store=null;        // {save(nom,code), del(nom)}
+function menu(sel){
+  const noms=Object.keys(mes).sort((a,b)=>a.localeCompare(b,"fr"));
+  $("ex").innerHTML=`<option value="">Choisir…</option>`+(noms.length?`<optgroup label="Mes programmes">${noms.map(n=>`<option value="m:${esc(n)}">${esc(n)}</option>`).join("")}</optgroup>`:"")+
+    `<optgroup label="Exemples du TP">${PRESETS.map((p,i)=>`<option value="e:${i}">${esc(p.nom)}</option>`).join("")}</optgroup>`;
+  $("ex").value=sel||"";
+}
+function setCode(c){src.value=c;lines();try{localStorage.setItem("simtp-code",src.value)}catch(e){}}
+$("ex").onchange=()=>{const v=$("ex").value;if(v.startsWith("e:")){setCode(PRESETS[+v.slice(2)].code);$("nom").value="";$("del").disabled=true}
+  else if(v.startsWith("m:")){const n=v.slice(2).replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;/g,"'");if(mes[n]){setCode(mes[n].code);$("nom").value=n;$("del").disabled=false}}};
+const docId=n=>"prog-"+Array.from(new TextEncoder().encode(n)).map(b=>b.toString(16).padStart(2,"0")).join("").slice(0,180);
+function localStore(why){
+  try{mes=JSON.parse(localStorage.getItem("simtp-progs")||"{}")}catch(e){mes={}}
+  for(const n in mes)if(typeof mes[n]==="string")mes[n]={code:mes[n]};
+  const persist=()=>{try{const o={};for(const n in mes)o[n]=mes[n].code;localStorage.setItem("simtp-progs",JSON.stringify(o));return true}catch(e){return false}};
+  store={save:async(n,c)=>{mes[n]={code:c};if(!persist())throw new Error("stockage du navigateur indisponible")},del:async n=>{delete mes[n];persist()}};
+  $("svst").textContent="Mes programmes sont gardés dans ce navigateur seulement"+(why?" ("+why+")":"")+".";menu();
+}
+(async()=>{
+  try{
+    const db=window.claude?await claude.use("db"):null, user=window.claude?await claude.use("user"):null;
+    const uid=user?await user.id():null;
+    if(!db||!uid)return localStore(db?"pas d'identifiant":"connexion non disponible");
+    const col=db.collection("data/users/"+uid);
+    const timer=setTimeout(()=>{$("svst").textContent="Mes programmes ne répondent pas encore (réseau ?)."},10000);
+    col.onSnapshot(snap=>{
+      if(!snap.metadata.fromCache)clearTimeout(timer);
+      mes={};for(const d of snap.docs){const v=d.data();if(d.id.startsWith("prog-")&&v&&typeof v.nom==="string")mes[v.nom]={code:String(v.code||""),id:d.id}}
+      const cur=$("ex").value;menu(cur);
+      $("svst").textContent=Object.keys(mes).length?`Mes programmes : ${Object.keys(mes).length}, enregistrés dans mon compte (retrouvés sur tous mes appareils).`:"Aucun programme enregistré pour l'instant. Donnez un nom puis « Enregistrer ».";
+    },e=>{clearTimeout(timer);localStore("base indisponible")});
+    store={save:(n,c)=>col.doc(docId(n)).set({nom:n,code:c,maj:new Date().toISOString()}),del:n=>col.doc(docId(n)).delete()};
+  }catch(e){localStore()}
+})();
+let busy=false;
+$("sv").onclick=async()=>{
+  const n=$("nom").value.trim();
+  if(!n){$("svst").textContent="Donnez d'abord un nom à votre programme.";$("nom").focus();return}
+  if(!store||busy)return;busy=true;$("sv").disabled=true;
+  try{const existe=!!mes[n];await store.save(n,src.value);mes[n]={code:src.value};menu("m:"+esc(n));$("del").disabled=false;$("svst").textContent=(existe?"Mis à jour : ":"Enregistré : ")+n}
+  catch(e){$("svst").textContent="Échec de l'enregistrement : "+(e&&e.code==="quota_exceeded"?"espace plein, supprimez d'anciens programmes":(e&&e.message)||"erreur")}
+  busy=false;$("sv").disabled=false;
+};
+let delArm=false;
+$("del").onclick=async()=>{
+  const n=$("nom").value.trim();if(!n||!mes[n]||!store)return;
+  if(!delArm){delArm=true;$("del").textContent="Confirmer ?";setTimeout(()=>{delArm=false;$("del").textContent="Supprimer"},3000);return}
+  delArm=false;$("del").textContent="Supprimer";
+  try{await store.del(n);delete mes[n];menu();$("del").disabled=true;$("svst").textContent="Supprimé : "+n}catch(e){$("svst").textContent="Échec de la suppression"}
+};
+$("nom").addEventListener("input",()=>{$("del").disabled=!mes[$("nom").value.trim()]});
+menu();
+let saved=null;try{saved=localStorage.getItem("simtp-code")}catch(e){}
+src.value=saved||PRESETS[0].code;lines();
+function goLine(n){const L=src.value.split("\n");let a=0;for(let i=0;i<n-1&&i<L.length;i++)a+=L[i].length+1;src.focus();src.setSelectionRange(a,a+(L[n-1]||"").length);const lh=20;src.scrollTop=Math.max(0,(n-6)*lh)}
+const msgBox=$("msgs");
+function msg(type,text,line){const d=document.createElement("div");d.className="m "+type;d.textContent=text;if(line){const b=document.createElement("button");b.textContent="aller à la ligne "+line;b.onclick=()=>goLine(line);d.appendChild(b)}msgBox.appendChild(d)}
+// --- simulation
+let M=null,running=false,last=0,logN=0,comp=null;
+function opts(){if(!M)return;M.preempt=$("opPre").checked;M.slice=$("opSli").checked;M.bounce=$("opReb").checked}
+["opPre","opSli","opReb"].forEach(id=>$(id).onchange=opts);
+function start(){
+  msgBox.innerHTML="";logN=0;
+  try{comp=compileC(src.value)}catch(e){if(e instanceof CErr){msg("err","Erreur de compilation : "+e.message,e.line)}else msg("err","Erreur : "+e.message);stop();M=null;$("reset").disabled=true;return}
+  M=createMachine();opts();
+  try{M.load(comp)}catch(e){msg("err","Le code n'a pas pu être traduit : "+e.message);M=null;return}
+  msg("ok","Compilé. Simulation en cours.");
+  running=true;last=performance.now();tUI=0;$("pause").disabled=false;$("pause").textContent="Pause";$("reset").disabled=false;
+}
+function stop(){running=false;$("pause").textContent="Reprendre"}
+$("go").onclick=start;
+$("reset").onclick=()=>{if(comp){src.value=src.value;start()}};
+$("pause").onclick=()=>{if(!M)return;if(running)stop();else{running=true;last=performance.now();$("pause").textContent="Pause"}};
+const col=v=>{if(v<=0.004)return"#2a0c0a";const a=Math.min(1,Math.sqrt(Math.min(1,v*3)));return`rgb(${Math.round(42+213*a)},${Math.round(12+40*a)},${Math.round(10+26*a)})`};
+function render(f){
+  for(let d=0;d<3;d++)for(let s=0;s<8;s++){const v=f[d*8+s],e=$(`s${d}_${s}`);e.setAttribute("fill",col(v));e.style.filter=v*3>0.5?"drop-shadow(0 0 4px #ff3b2f)":"none"}
+  for(let b=0;b<8;b++){const v=f[24+b],e=$("l"+b);const a=Math.min(1,Math.sqrt(Math.min(1,v*3)));e.style.background=v>0.004?`rgb(${Math.round(70+185*a)},${Math.round(20+40*a)},20)`:"#3a0f0c";e.style.boxShadow=a>0.5?"0 0 10px #ff4b2f":"none"}
+}
+let tUI=0;
+function ui(){
+  const K=M.K,S=M.S;$("tps").textContent=(K.c/16e6).toFixed(3).replace(".",",")+" s";$("tck").textContent=S.tick;
+  const tot=S.tasks.reduce((a,t)=>a+t.run,0)+S.idleC||1;
+  const rows=S.tasks.map(t=>{const st=t===S.cur?"exécution":t.state;return`<tr class="${st==="exécution"?"run":""}"><td>${esc(t.name)}</td><td>${t.prio}</td><td><span class="st ${st}">${st}</span></td><td class="n">${(100*t.run/tot).toFixed(1)} %</td></tr>`});
+  if(S.started)rows.push(`<tr class="${S.cur?"":"run"}"><td>IDLE (inactive)</td><td>0</td><td><span class="st ${S.cur?"prête":"exécution"}">${S.cur?"prête":"exécution"}</span></td><td class="n">${(100*S.idleC/tot).toFixed(1)} %</td></tr>`);
+  $("tasks").innerHTML=rows.length?rows.join(""):`<tr><td colspan="4" class="note">${S.main?"main() s'exécute (pas encore d'ordonnanceur)":"Aucune tâche"}</td></tr>`;
+  while(logN<M.log.length){const l=M.log[logN++];const m=/ligne (\d+)/.exec(l.msg);msg(l.type==="err"?"err":"warn",(l.type==="err"?"Erreur à l'exécution : ":"Attention : ")+l.msg+` (à t = ${(l.t/16e6).toFixed(3).replace(".",",")} s)`,m?+m[1]:(M.err&&M.err.line))}
+}
+// une seule boucle, toujours active : elle avance la simulation quand « running » est vrai
+let enCours=false;
+function step(){
+  if(!running||!M||enCours)return;
+  enCours=true;
+  try{
+  const ts=performance.now();
+  const dt=Math.min(100,Math.max(0,ts-last));last=ts;
+  const target=M.K.c+dt*(+$("vit").value)*16000;
+  const ok=M.run(target,14);
+  $("slow").textContent=ok?"":"calcul plus lent que le temps réel";
+  render(M.frame());
+  if(ts-tUI>120){tUI=ts;ui()}
+  if(M.err||M.halted){ui();stop();$("pause").disabled=true}
+  }finally{enCours=false}
+}
+(function anim(){step();requestAnimationFrame(anim)})();   // fluide quand le navigateur anime
+setInterval(step,20);                                       // et garanti même s'il ne le fait pas
+// --- boutons et clavier
+function hold(el,down,up){el.addEventListener("pointerdown",e=>{e.preventDefault();el.setPointerCapture(e.pointerId);el.classList.add("on");down()});
+  const rel=()=>{if(el.classList.contains("on")){el.classList.remove("on");up()}};el.addEventListener("pointerup",rel);el.addEventListener("pointercancel",rel);el.addEventListener("lostpointercapture",rel);
+  el.addEventListener("keydown",e=>{if((e.key===" "||e.key==="Enter")&&!e.repeat){e.preventDefault();el.classList.add("on");down()}});el.addEventListener("keyup",e=>{if(e.key===" "||e.key==="Enter"){el.classList.remove("on");up()}})}
+[0,1].forEach(b=>hold($("b"+b),()=>M&&M.press(b,true),()=>M&&M.press(b,false)));
+document.querySelectorAll(".k").forEach(el=>hold(el,()=>M&&M.keys.add(el.dataset.k),()=>M&&M.keys.delete(el.dataset.k)));
+render(new Array(32).fill(0));
+}
+</script></body></html>
