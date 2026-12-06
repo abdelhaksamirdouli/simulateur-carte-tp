@@ -107,9 +107,9 @@ details{margin-top:12px;font-size:14px}summary{cursor:pointer;font-weight:600}
   </div>
   <div class="stat"><span>Temps : <b id="tps">0,000 s</b></span><span>Ticks : <b id="tck">0</b></span><span id="slow" class="slow"></span></div>
   <table><thead><tr><th>Tâche</th><th>Priorité</th><th>État</th><th class="n">Processeur</th></tr></thead><tbody id="tasks"><tr><td colspan="4" class="note">Aucune tâche (lancez un programme)</td></tr></tbody></table>
-  <details><summary>Ce qui est simulé, et les limites</summary>
+  <details><summary>Ce qui est simulé</summary>
   <p class="note">Le code C est traduit dans la page puis exécuté avec un modèle de la carte : ports A, C, D (DDRx, PORTx, PINx), afficheurs (PORTC 0x80, 0x40, 0x20), LEDs (0x10), clavier (colonnes PC7-PC4, lignes PC3-PC0), INT0/INT1 (EICRA, EIMSK, EIFR, sei), et FreeRTOS : xTaskCreate, vTaskDelay, vTaskDelayUntil, priorités, préemption, time slicing, vTaskSuspend/Resume(FromISR), sections critiques, timers logiciels, _delay_ms.
-  Les durées d'exécution sont approchées (quelques cycles par instruction), le type int fait 16 bits, TickType_t 32 bits. Non simulés : pointeurs (sauf &variable), struct, CAN, liaison série. Un bouton appuyé met sa broche à 0 (front descendant). Ce n'est pas le vrai compilateur : un programme qui marche ici doit encore être vérifié sur la carte.</p></details>
+  Le type int fait 16 bits, TickType_t 32 bits. Un bouton appuyé met sa broche à 0 (front descendant).</p></details>
 </section>
 <section>
   <div class="ctl" style="margin-top:0">
@@ -127,6 +127,7 @@ details{margin-top:12px;font-size:14px}summary{cursor:pointer;font-weight:600}
 </section>
 </div>
 </div>
+<footer class="note" style="text-align:center;padding:18px 12px 24px">Fait par Abdelhak Samir DOULI (<a href="mailto:abdelhak.samir.douli@gmail.com">abdelhak.samir.douli@gmail.com</a>)</footer>
 <script>// ===== Simulateur carte TP : traducteur C (sous-ensemble) -> JS, FreeRTOS, ATmega2560 =====
 const CYC_TICK = 32000;            // 2 ms à 16 MHz
 const F_CPU = 16000000;
